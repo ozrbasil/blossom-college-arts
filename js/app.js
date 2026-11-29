@@ -545,7 +545,7 @@ function gDrawer(){
     document.body.appendChild(el);document.body.style.overflow="hidden";first=true;
   }
   const gc=grpComps(),ed=m.key!=null;
-  const comps=`<div class="pp-l">Competitions</div>`+(gc.length?`<div class="pp-cs">${gc.map(c=>`<label><input type="checkbox"${m.cs.includes(c.id)?" checked":""} onchange="gComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Group competitions yet. Add one below.</div>`)+`<div class="row pp-addc"><input id="g-cn" placeholder="Add a Group competition" maxlength="80" onkeydown="if(event.key==='Enter'){event.preventDefault();gAddComp()}"><button type="button" class="btn s" onclick="gAddComp()">${ico("plus",16)} Add</button></div><div class="mu pp-hint">Only Group-type competitions are listed here.</div>`;
+  const comps=`<div class="pp-l">Competitions <span class="mu" style="font-weight:400;text-transform:none">(optional)</span></div>`+(gc.length?`<div class="pp-cs">${gc.map(c=>`<label><input type="checkbox"${m.cs.includes(c.id)?" checked":""} onchange="gComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Group competitions yet. Add one below.</div>`)+`<div class="row pp-addc"><input id="g-cn" placeholder="Add a Group competition" maxlength="80" onkeydown="if(event.key==='Enter'){event.preventDefault();gAddComp()}"><button type="button" class="btn s" onclick="gAddComp()">${ico("plus",16)} Add</button></div><div class="mu pp-hint">Only Group-type competitions are listed here.</div>`;
   el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${ed?"Edit Group":"New Group"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
 <div class="pp-bd"><label class="pp-l" for="g-n">Name</label><input id="g-n" value="${esc(m.n)}" maxlength="80" placeholder="Group name" oninput="GM.n=this.value"><label class="pp-l" for="g-t">Team</label><select id="g-t" onchange="GM.h=this.value"><option value="">Select Team</option>${S.houses.map(h=>`<option value="${esc(h.n)}"${h.n===m.h?" selected":""}>${esc(h.n)}</option>`).join("")}</select>${comps}</div>
 <div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="gSave()">${ed?"Save changes":"Add group"}</button></div></aside>`;
@@ -557,7 +557,6 @@ function gSave(){
   const n=(m.n||"").trim();
   if(!n)return toast("Type the group name");
   if(!m.h)return toast("Select a team");
-  if(!m.cs.length)return toast(grpComps().length?"Tick at least one competition":"Create a Group competition first");
   const nk=gKey(n,m.h);
   if(nk!==m.key&&gAll().some(g=>g.k===nk))return toast("That group already exists in this team");
   S.gparts=S.gparts||[];
@@ -567,7 +566,9 @@ function gSave(){
     if(old&&(old.n!==n||old.h!==m.h))S.comps.forEach(c=>{if(c.type==="Group")(c.res||[]).forEach(r=>{if(r.name===old.n&&r.h===old.h){r.name=n;r.h=m.h}})});
     S.gparts=S.gparts.filter(x=>gKey(x.n,x.h)!==m.key);
   }
-  m.cs.forEach(c=>S.gparts.push({n,c,h:m.h}));
+  // Competitions are optional: a group saved with none is stored as one row with c:null
+  if(m.cs.length)m.cs.forEach(c=>S.gparts.push({n,c,h:m.h}));
+  else S.gparts.push({n,c:null,h:m.h});
   ppClose();save();render();
   toast((ed?"Group updated":"Group added")+" — press Update site to publish");
 }
