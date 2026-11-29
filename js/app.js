@@ -250,7 +250,7 @@ tpl:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
 site:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 const ico=(k,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AICO[k]||""}</svg>`;
-const ASEC_MENU=[["dash","Dashboard"],["teams","Teams & Points"],["comp","Competitions"],["part","Participants"],["res","Results"],["tpl","Templates"],["sched","Schedule"],["stars","Stars"],["gal","Gallery"],["site","Site Settings"],["upd","Site Updates"]];
+const ASEC_MENU=[["dash","Dashboard"],["teams","Teams & Points"],["comp","Competitions"],["part","Participants"],["reg","Registration"],["res","Results"],["tpl","Templates"],["sched","Schedule"],["stars","Stars"],["gal","Gallery"],["site","Site Settings"],["upd","Site Updates"]];
 function admSec(k){ppClose();ASEC=k;document.querySelectorAll(".ash-page").forEach(p=>p.hidden=p.dataset.p!==k);document.querySelectorAll(".ash-menu button").forEach(b=>b.classList.toggle("on",b.dataset.p===k));window.scrollTo(0,0)}
 function admFilter(q){q=(q||"").trim().toLowerCase();document.querySelectorAll(".ash-menu button").forEach(b=>{b.hidden=!!q&&!b.dataset.l.toLowerCase().includes(q)})}
 const admPg=(k,t,sub,h)=>`<section class="ash-page" data-p="${k}"${ASEC===k?"":" hidden"}><h2>${t}</h2><div class="mu ash-sub">${sub}</div>${h}</section>`;
@@ -314,6 +314,79 @@ function delComp(id){
 function compListCard(){const s=S;s.comps=s.comps||[];return `<div class="card"><b>Competitions & results</b>${s.comps.map(c=>`<div style="margin-top:12px"><input style="width:200px;font-weight:700" value="${esc(c.name)}" data-a="cn" data-i="${c.id}"> <input style="width:130px" value="${(c.pts||[]).join(",")}" placeholder="Marks (default)" title="Custom marks for this competition, e.g. 10,7,5. Blank = default" data-a="cp" data-i="${c.id}"> <select style="width:auto" title="Group competitions are not counted in Stars of Fine Arts" data-a="ct" data-i="${c.id}" onchange="applyAll();save();render()"><option ${c.type==="Group"?"":"selected"}>Individual</option><option ${c.type==="Group"?"selected":""}>Group</option></select> <button class="btn d" style="padding:2px 10px" onclick="cf(this,()=>{S.comps=S.comps.filter(x=>x.id!==${c.id});save();render()})">Delete</button>${c.poster?` <button class="btn s" style="padding:2px 10px" onclick="delete S.comps.find(x=>x.id===${c.id}).poster;save();render()">remove poster</button>`:""}${c.res.map((r,i)=>`<div style="margin-top:6px">${r.pos}. <input style="width:180px" value="${esc(r.name)}" data-a="rn" data-i="${c.id}" data-j="${i}"> • <input style="width:100px" placeholder="Class" value="${esc(resK(r))}" data-a="rk" data-i="${c.id}" data-j="${i}"> • <select style="width:auto" data-a="rh" data-i="${c.id}" data-j="${i}">${hsel(r.h)}</select> <button class="btn d" style="padding:2px 10px" onclick="S.comps.find(x=>x.id===${c.id}).res.splice(${i},1);save();render()">remove</button></div>`).join("")}</div>`).join("")}</div>`}
 function galCard(){const s=S;s.gallery=s.gallery||[];return `<div class="card"><b>Gallery upload</b><br><br><input type="file" accept="image/*" multiple onchange="up(this.files)">${s.gallery.length?`<div class="grid" style="margin-top:12px">${s.gallery.map((g,i)=>`<div><img src="${g}"><button class="btn d" style="width:100%;margin-top:4px" onclick="delG(${i})">Delete</button></div>`).join("")}</div>`:""}</div>`}
 function resetCard(){return `<div class="card"><button class="btn d" onclick="cf(this,()=>{fresh();save();[0,1,2].forEach(loadBg);loadLogo();render()})">Reset all data</button></div>`}
+/* ===== Registration page: register participants to competitions (Individual / Group) ===== */
+let RG={sub:"ind",comp:"",rows:[""],teams:[""]};
+Object.assign(AICO,{reg:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'});
+const rgFindP=n=>{const v=String(n||"").trim().toLowerCase();return v?S.parts.find(p=>p.n.toLowerCase()===v):null};
+function rgSub(v){RG={sub:v,comp:"",rows:[""],teams:[""]};render()}
+function rgInfoHtml(p,name){
+  if(p)return `<span class="pp-chp">${esc(p.k||"—")}</span><span class="pp-chp">${esc(p.h||"—")}</span>`;
+  return String(name||"").trim()?`<span class="mu" style="font-size:13px">Not in Participants</span>`:`<span class="mu" style="font-size:13px">Class &amp; team fill in automatically</span>`;
+}
+function rgRowHtml(i){
+  const g=RG.sub==="grp",v=RG.rows[i]||"",p=g?rgFindP(v):null;
+  const name=`<input list="rg-dl" class="rg-name" value="${esc(v)}" placeholder="${g?"Participant name":"Choose participant name"}" oninput="rgName(${i},this.value)" aria-label="Participant name">`;
+  const teamSel=`<select class="rg-team" aria-label="Team" onchange="RG.teams[${i}]=this.value" ${p?"disabled":""}><option value="">Select Team</option>${S.houses.map(h=>{const sel=(p?p.h:RG.teams[i])===h.n;return `<option value="${esc(h.n)}"${sel?" selected":""}>${esc(h.n)}</option>`}).join("")}</select>`;
+  const mid=g?teamSel:`<div class="rg-info">${rgInfoHtml(p,v)}</div>`;
+  return `<div class="rg-row" data-rg="${i}">${name}${mid}<button type="button" class="btn d rg-rm" onclick="rgDel(${i})" aria-label="Remove row">×</button></div>`;
+}
+function rgName(i,v){
+  RG.rows[i]=v;
+  const row=document.querySelector(`.rg-row[data-rg="${i}"]`);if(!row)return;
+  const p=rgFindP(v);
+  if(RG.sub==="grp"){const sel=row.querySelector(".rg-team");if(p){sel.value=p.h||"";sel.disabled=true}else{sel.disabled=false;sel.value=RG.teams[i]||""}}
+  else{const info=row.querySelector(".rg-info");if(info)info.innerHTML=rgInfoHtml(p,v)}
+}
+function rgAdd(){RG.rows.push("");RG.teams.push("");render()}
+function rgDel(i){
+  if(RG.rows.length<=1){RG.rows=[""];RG.teams=[""]}else{RG.rows.splice(i,1);RG.teams.splice(i,1)}
+  render();
+}
+function regSection(){
+  const g=RG.sub==="grp",list=g?grpComps():indComps();
+  const tabs=`<div class="rg-tabs" role="tablist"><button type="button" class="${g?"":"on"}" onclick="rgSub('ind')">Individual</button><button type="button" class="${g?"on":""}" onclick="rgSub('grp')">Group</button></div>`;
+  const comp=`<div class="card"><label class="pp-l" for="rg-c">Competition</label>${list.length
+    ?`<select id="rg-c" onchange="RG.comp=this.value"><option value="">Choose Competition</option>${list.map(c=>`<option value="${c.id}"${String(c.id)===String(RG.comp)?" selected":""}>${esc(c.name)}</option>`).join("")}</select>`
+    :`<div class="mu pp-hint">No ${g?"Group":"Individual"} competitions yet. Create one on the Competitions page.</div>`}</div>`;
+  const body=`<div class="card" style="margin-top:12px"><div class="pp-l">${g?"Participants (team is chosen automatically)":"Participants (class and team are chosen automatically)"}</div><div class="rg-list">${RG.rows.map((_,i)=>rgRowHtml(i)).join("")}</div><div class="rg-acts"><button type="button" class="btn s" onclick="rgAdd()">${ico("plus",16)} Add another participant</button><button type="button" class="btn" onclick="rgSave()">Register</button></div></div>`;
+  const dl=`<datalist id="rg-dl">${S.parts.map(p=>`<option value="${esc(p.n)}"></option>`).join("")}</datalist>`;
+  return `<section class="ash-page" data-p="reg"${ASEC==="reg"?"":" hidden"}><h2>Registration</h2><div class="mu ash-sub">Register participants for competitions</div>${tabs}${comp}${body}${dl}</section>`;
+}
+function rgSave(){
+  const g=RG.sub==="grp",cid=+RG.comp;
+  const c=S.comps.find(x=>x.id===cid);
+  if(!c)return toast("Choose a competition");
+  if((c.type==="Group")!==g)return toast(g?"Choose a Group competition":"Choose an Individual competition");
+  const seen=new Set(),items=[],errs=[];
+  RG.rows.forEach((raw,i)=>{
+    const n=String(raw||"").trim();if(!n)return;
+    const key=n.toLowerCase();
+    if(seen.has(key)){errs.push("“"+n+"” is listed twice");return}
+    seen.add(key);
+    const p=rgFindP(n);
+    if(g){const h=p?p.h:RG.teams[i];if(!h)errs.push("Select a team for “"+n+"”");else items.push({n:p?p.n:n,h})}
+    else{if(!p)errs.push("“"+n+"” is not in Participants yet");else items.push({p})}
+  });
+  if(errs.length)return toast(errs.join(" • "));
+  if(!items.length)return toast("Add at least one participant");
+  let added=0,skipped=0;
+  if(g){
+    S.gparts=S.gparts||[];
+    items.forEach(it=>{
+      if(S.gparts.some(x=>x.c===cid&&x.n.toLowerCase()===it.n.toLowerCase())){skipped++;return}
+      S.gparts.push({n:it.n,c:cid,h:it.h});added++;
+    });
+  }else{
+    items.forEach(({p})=>{
+      p.comps=p.comps||[];
+      if(p.comps.includes(cid)){skipped++;return}
+      p.comps.push(cid);added++;
+    });
+  }
+  RG.rows=[""];RG.teams=[""];
+  save();render();
+  toast(added+" registered to "+c.name+(skipped?", "+skipped+" already registered":"")+" — press Update site to publish");
+}
 function adminPanel(){const s=S;
  const menu=ASEC_MENU.map(([k,l])=>`<button type="button" data-p="${k}" data-l="${l}" class="${ASEC===k?"on":""}" onclick="admSec('${k}')">${ico(k)}<span>${l}</span></button>`).join("");
  return `<div class="ash-shell">
@@ -325,6 +398,7 @@ ${admPg("dash","Dashboard","Real-time operations dashboard – manage teams, com
 ${admPg("teams","Teams & Points","Edit each team's total points, add or remove teams",teamsCard())}
 ${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compManageCard())}
 ${partsSection()}
+${regSection()}
 ${admPg("res","Results","Publish results and edit competition results",`<div class="ash-dash"><div>${pubCard()+compListCard()}</div><div>${resCard()}</div></div>`)}
 ${admPg("tpl","Templates","Set the poster templates shown to visitors on Results",tplCard())}
 ${admPg("sched","Schedule","Upload or edit the OFF STAGE and ON STAGE schedules",schedCard()+onCard())}
