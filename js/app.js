@@ -435,12 +435,6 @@ function ppPick(i){
   Object.assign(PM,{i,mem:i,name:p.n,...ppParse(p),comps:[...(p.comps||[])],img:p.img||"",old:p.img||""});
   ppDrawer();
 }
-async function ppPhoto(f){
-  if(!f||!PM)return;
-  if(!/^image\//.test(f.type))return toast("Please choose an image file");
-  if(f.size>5*1024*1024)return toast("That photo is larger than 5MB");
-  try{PM.img=await b2d(await shrinkB(f,480,.82));ppDrawer()}catch(e){toast("Could not read that photo")}
-}
 function ppDrawer(){
   const m=PM;if(!m)return;
   let el=$("#pdr"),first=false;
@@ -465,12 +459,9 @@ function ppDrawer(){
   const nmT=(m.name||"").trim();
   const ex=!m.ed&&showName&&nmT&&m.y&&m.c?S.parts.find(p=>p.n.toLowerCase()===nmT.toLowerCase()&&p.h===m.h&&(ppParse(p).y===m.y&&ppParse(p).c===m.c)):null;
   const prev=ex?`<div class="pp-l">Will be saved as one participant</div><div class="mu pp-hint" style="color:var(--tx)"><b>${esc(ppSummary({n:ex.n,k:ex.k,comps:[...new Set([...(ex.comps||[]),...m.comps])]}))}</b></div>`:"";
-  const photo=`<div class="pp-l">Participant Photo</div><div class="pp-drop" id="pp-drop" tabindex="0" role="button" aria-label="Choose participant photo" onclick="$('#pp-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('#pp-file').click()}" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');ppPhoto(event.dataTransfer.files[0])">${m.img
-    ?`<img src="${esc(m.img)}" alt="Photo preview"><span>Click or drop to replace</span><button type="button" class="btn s" onclick="event.stopPropagation();PM.img='';ppDrawer()">Remove photo</button>`
-    :`${ico("upload",32)}<span>Drop file here, or click to select</span><small>Max size: 5MB</small>`}</div><input type="file" id="pp-file" accept="image/*" hidden onchange="ppPhoto(this.files[0]);this.value=''"><div class="mu pp-hint">Upload a photo (max 5MB)</div>`;
   el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${m.ed?"Edit Participant":"New Participant"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
 <div class="pp-bd"><label class="pp-l" for="pp-team">Team</label><select id="pp-team" onchange="ppTeam(this.value)">${opt(S.houses.map(h=>h.n),m.h,"Select Team")}</select>
-${member}${manual}${nm}${cls}${comps}${prev}${photo}</div>
+${member}${manual}${nm}${cls}${comps}${prev}</div>
 <div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="ppSave()">${m.ed?"Save changes":"Add participant"}</button></div></aside>`;
   const nb=el.querySelector(".pp-bd");if(nb)nb.scrollTop=top;
   noSpell(el);
@@ -491,7 +482,6 @@ function ppSave(){
     const add=m.comps.filter(id=>!(p.comps||[]).includes(id));
     if(!add.length)return toast(name+" is already in the selected competition(s)");
     p.comps=[...(p.comps||[]),...add];p.u=Date.now();
-    if(m.img&&!p.img)p.img=m.img;
     ppClose();save();render();
     toast("Competitions added: "+ppSummary(p)+" — press Update site to publish");
     return;
@@ -501,7 +491,6 @@ function ppSave(){
   else{p={};S.parts.push(p)}
   if(m.old&&m.old!==m.img){const pth=imgPath(m.old);if(pth)PD.push(pth)}
   Object.assign(p,{n:name,y:m.y,c:m.c,k:m.y+" "+m.c,h:m.h,comps:[...m.comps],u:Date.now()});
-  if(m.img)p.img=m.img;else delete p.img;
   ppClose();save();render();
   toast((was?"Participant updated":"Participant added")+" — press Update site to publish");
 }
