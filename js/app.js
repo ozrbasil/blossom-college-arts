@@ -325,7 +325,7 @@ function rgInfoHtml(p,name){
 }
 function rgRowHtml(i){
   const g=RG.sub==="grp",v=RG.rows[i]||"",p=g?rgFindP(v):null;
-  const name=`<input list="rg-dl" class="rg-name" value="${esc(v)}" placeholder="${g?"Participant name":"Choose participant name"}" oninput="rgName(${i},this.value)" aria-label="Participant name">`;
+  const name=`<input ${g?"":'list="rg-dl"'} class="rg-name" value="${esc(v)}" placeholder="${g?"Type participant name":"Choose participant name"}" oninput="rgName(${i},this.value)" aria-label="Participant name">`;
   const teamSel=`<select class="rg-team" aria-label="Team" onchange="RG.teams[${i}]=this.value" ${p?"disabled":""}><option value="">Select Team</option>${S.houses.map(h=>{const sel=(p?p.h:RG.teams[i])===h.n;return `<option value="${esc(h.n)}"${sel?" selected":""}>${esc(h.n)}</option>`}).join("")}</select>`;
   const mid=g?teamSel:`<div class="rg-info">${rgInfoHtml(p,v)}</div>`;
   return `<div class="rg-row" data-rg="${i}">${name}${mid}<button type="button" class="btn d rg-rm" onclick="rgDel(${i})" aria-label="Remove row">×</button></div>`;
@@ -349,7 +349,7 @@ function regSection(){
     ?`<select id="rg-c" onchange="RG.comp=this.value"><option value="">Choose Competition</option>${list.map(c=>`<option value="${c.id}"${String(c.id)===String(RG.comp)?" selected":""}>${esc(c.name)}</option>`).join("")}</select>`
     :`<div class="mu pp-hint">No ${g?"Group":"Individual"} competitions yet. Create one on the Competitions page.</div>`}</div>`;
   const body=`<div class="card" style="margin-top:12px"><div class="pp-l">${g?"Participants (team is chosen automatically)":"Participants (class and team are chosen automatically)"}</div><div class="rg-list">${RG.rows.map((_,i)=>rgRowHtml(i)).join("")}</div><div class="rg-acts"><button type="button" class="btn s" onclick="rgAdd()">${ico("plus",16)} Add another participant</button><button type="button" class="btn" onclick="rgSave()">Register</button></div></div>`;
-  const dl=`<datalist id="rg-dl">${S.parts.map(p=>`<option value="${esc(p.n)}"></option>`).join("")}</datalist>`;
+  const dl=g?"":`<datalist id="rg-dl">${S.parts.map(p=>`<option value="${esc(p.n)}"></option>`).join("")}</datalist>`;
   return `<section class="ash-page" data-p="reg"${ASEC==="reg"?"":" hidden"}><h2>Registration</h2><div class="mu ash-sub">Register participants for competitions</div>${tabs}${comp}${body}${dl}</section>`;
 }
 function rgSave(){
