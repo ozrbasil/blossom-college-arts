@@ -188,3 +188,6 @@ img.pp-av{display:block;background:#1a1a1a;border-color:#333}
   .pp-fl{margin-left:0;width:100%}
   .pp-fl select{flex:1 1 0;min-width:0}
 }
+
+.pp-chs{display:flex;flex-wrap:wrap;gap:6px}
+.pp-chp{display:inline-block;border:1px solid #333;background:#141414;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600;white-space:nowrap}
