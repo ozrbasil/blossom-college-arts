@@ -413,6 +413,9 @@ function ppOpen(i){
 }
 function ppReset(){Object.assign(PM,{i:null,mem:null,name:"",y:"",c:"",comps:[],img:"",old:""})}
 function ppTeam(v){PM.h=v;if(PM.mem!=null)ppReset();ppDrawer()}
+const ppAllC=()=>[...new Set(YEARS.flatMap(y=>YC[y]))];
+const ppYearsFor=c=>YEARS.filter(y=>YC[y].includes(c));
+function ppClass(c){PM.c=c;if(c){const ys=ppYearsFor(c);if(!ys.includes(PM.y))PM.y=ys.length===1?ys[0]:""}ppDrawer()}
 function ppYear(v){PM.y=v;if(!(YC[v]||[]).includes(PM.c))PM.c="";ppDrawer()}
 function ppMan(on){if(on&&PM.mem!=null)ppReset();PM.man=on;ppDrawer()}
 function ppUnpick(){ppReset();ppDrawer()}
@@ -453,8 +456,8 @@ function ppDrawer(){
     :`<div class="pp-cb"><input id="pp-mq" type="text" autocomplete="off" placeholder="Search and select a member" oninput="ppMem(this.value)" onfocus="ppMem(this.value)"><div class="pp-cbl" id="pp-cbl" hidden></div></div><div class="mu pp-hint">Members imported from Excel that don’t have a year and class yet.</div>`);
   const manual=m.ed?"":`<label class="pp-chk"><input type="checkbox"${m.man?" checked":""} onchange="ppMan(this.checked)"> Participant not listed? Enter manually</label>`;
   const nm=showName?`<label class="pp-l" for="pp-n">Name</label><input id="pp-n" value="${esc(m.name)}" maxlength="80" placeholder="Full name" oninput="PM.name=this.value">`:"";
-  const cl=YC[m.y]||[];
-  const cls=`<label class="pp-l" for="pp-y">Year</label><select id="pp-y" onchange="ppYear(this.value)">${opt(YEARS,m.y,"Select Year")}</select><label class="pp-l" for="pp-c">Class</label><select id="pp-c"${m.y?"":" disabled"} onchange="PM.c=this.value">${opt(cl,m.c,m.y?"Select Class":"Select a year first")}</select>`;
+  const cl=m.y?YC[m.y]:ppAllC(),yl=m.c?ppYearsFor(m.c):YEARS;
+  const cls=`<label class="pp-l" for="pp-y">Year</label><select id="pp-y" onchange="ppYear(this.value)">${opt(yl,m.y,"Select Year")}</select><label class="pp-l" for="pp-c">Class</label><select id="pp-c" onchange="ppClass(this.value)">${opt(cl,m.c,"Select Class")}</select>`;
   const ic=indComps();
   const comps=`<div class="pp-l">Competitions</div>`+(ic.length?`<div class="pp-cs">${ic.map(c=>`<label><input type="checkbox"${m.comps.includes(c.id)?" checked":""} onchange="ppComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Individual competitions yet. Create one on the Competitions page.</div>`);
   const photo=`<div class="pp-l">Participant Photo</div><div class="pp-drop" id="pp-drop" tabindex="0" role="button" aria-label="Choose participant photo" onclick="$('#pp-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('#pp-file').click()}" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');ppPhoto(event.dataTransfer.files[0])">${m.img
