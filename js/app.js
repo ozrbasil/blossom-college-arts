@@ -9,7 +9,7 @@ const UP={};
 const AH=()=>{let p="";try{p=sessionStorage.getItem("apw")||""}catch(e){}return{"x-admin-password":p,"Content-Type":"application/json"}};
 function norm(){S.houses=S.houses||[];S.comps=S.comps||[];S.gallery=S.gallery||[];S.parts=S.parts||[];S.gparts=S.gparts||[];S.tpl=S.tpl||1;S.tplOn=S.tplOn||[true,true,true];S.tplBg=S.tplBg||[null,null,null];S.set={...DEF,...(S.set||{})};Object.keys(OLD).forEach(k=>{if(S.set[k]===OLD[k])S.set[k]=DEF[k]});S.pts=S.pts||[5,3,1];delete S.pass;delete S.ph;S.news=Array.isArray(S.news)?S.news:[];S.slides=Array.isArray(S.slides)?S.slides:[];S.sched=Array.isArray(S.sched)?S.sched:[];S.onsched=Array.isArray(S.onsched)?S.onsched:[]}
 const imgPath=u=>{u=String(u||"");return u.startsWith("data:")?UP[u]:(u.startsWith("/api/img?id=")?u:null)};
-async function dataOut(){const o=JSON.parse(JSON.stringify(S));delete o.pass;delete o.ph;o.v=1;const jobs=[],fix=(v,set)=>{if(v&&String(v).startsWith("data:"))jobs.push([v,set])};o.gallery.forEach((v,i)=>fix(v,n=>o.gallery[i]=n));o.tplBg.forEach((v,i)=>fix(v,n=>o.tplBg[i]=n));fix(o.set.logo,n=>o.set.logo=n);(o.slides||[]).forEach((v,i)=>fix(v,n=>o.slides[i]=n));o.comps.forEach(cp=>fix(cp.poster,n=>cp.poster=n));let k=0;for(const[v,set]of jobs){if(UP[v]){set(UP[v]);continue}toast("Uploading image "+(++k)+"…");const r=await fetch("/api/img",{method:"POST",headers:AH(),body:JSON.stringify({dataUrl:v})});if(r.status===401)throw new Error("wrong password — log in again");if(!r.ok)throw new Error("image upload failed ("+r.status+")");const j=await r.json();UP[v]=j.path;set(j.path)}return o}
+async function dataOut(){const o=JSON.parse(JSON.stringify(S));delete o.pass;delete o.ph;o.v=1;const jobs=[],fix=(v,set)=>{if(v&&String(v).startsWith("data:"))jobs.push([v,set])};o.gallery.forEach((v,i)=>fix(v,n=>o.gallery[i]=n));o.tplBg.forEach((v,i)=>fix(v,n=>o.tplBg[i]=n));fix(o.set.logo,n=>o.set.logo=n);(o.slides||[]).forEach((v,i)=>fix(v,n=>o.slides[i]=n));o.comps.forEach(cp=>fix(cp.poster,n=>cp.poster=n));(o.parts||[]).forEach(p=>fix(p.img,n=>p.img=n));let k=0;for(const[v,set]of jobs){if(UP[v]){set(UP[v]);continue}toast("Uploading image "+(++k)+"…");const r=await fetch("/api/img",{method:"POST",headers:AH(),body:JSON.stringify({dataUrl:v})});if(r.status===401)throw new Error("wrong password — log in again");if(!r.ok)throw new Error("image upload failed ("+r.status+")");const j=await r.json();UP[v]=j.path;set(j.path)}return o}
 async function pubNow(){applyAll();toast("Updating…");try{const o=await dataOut();const r=await fetch("/api/data",{method:"POST",headers:AH(),body:JSON.stringify(o)});if(r.status===401){lock();return toast("Session expired — log in again")}if(!r.ok)throw new Error("server error "+r.status);const j=await r.json();S.upd=j.upd;DIRTY=false;bar();for(const p of PD.splice(0)){try{await fetch(p,{method:"DELETE",headers:AH()})}catch(e){}}toast("Updated — visible on every phone in a few seconds")}catch(e){toast("Could not update: "+((e&&e.message)||e))}}
 async function loadData(first){if(!first&&(admin||DIRTY))return;try{const ac=new AbortController(),tt=setTimeout(()=>ac.abort(),10000);const r=await fetch("/api/data"+(first?"":"?since="+(S.upd||0)),{cache:"no-store",signal:ac.signal});clearTimeout(tt);if(!r.ok)throw new Error("x");const d=await r.json();if(!d.unchanged){S=Object.assign(JSON.parse(JSON.stringify(SEED)),d);norm();[0,1,2].forEach(loadBg);loadLogo();LOADED=true;render()}}catch(e){}if(!LOADED){LOADED=true;render()}}
 const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -125,7 +125,7 @@ async function gdl(i) {
     toast("Download failed. Check image hosting CORS settings.");
   }
 }
-function impRows(rows){let nw=0,nt=0,nc=0,first=true,old=false,uid=Date.now();rows.forEach(a=>{a=a.map(x=>String(x==null?"":x).trim());const hd=first&&/^(name|participant|student)/i.test(a[0]||"");first=false;if(hd)old=/^(team|house)/i.test(a[1]||"");if(hd||!a[0])return;const kl=old?"":(a[1]||""),tm=old?(a[1]||""):(a[2]||""),cs=a.slice(old?2:3).join("|").split(/[|;,\/]/).map(x=>x.trim()).filter(Boolean);let h=S.houses.find(x=>x.n.toLowerCase()===tm.toLowerCase());if(!h&&tm){h={n:tm,b:0};S.houses.push(h);nt++}let p=S.parts.find(x=>x.n.toLowerCase()===a[0].toLowerCase());if(!p){p={n:a[0],k:kl,h:h?h.n:(S.houses[0]||{}).n||"",comps:[]};S.parts.push(p);nw++}else{if(h)p.h=h.n;if(kl)p.k=kl}cs.forEach(cn=>{let c=S.comps.find(x=>x.name.toLowerCase()===cn.toLowerCase());if(!c){c={id:++uid,cat:"General",type:"Individual",name:cn,res:[]};S.comps.push(c);nc++}if(!p.comps.includes(c.id))p.comps.push(c.id)})});save();render();toast(nw+" new participants, "+nt+" new teams, "+nc+" new competitions")}
+function impRows(rows){let nw=0,nt=0,nc=0,first=true,old=false,uid=Date.now();rows.forEach(a=>{a=a.map(x=>String(x==null?"":x).trim());const hd=first&&/^(name|participant|student)/i.test(a[0]||"");first=false;if(hd)old=/^(team|house)/i.test(a[1]||"");if(hd||!a[0])return;const kl=old?"":(a[1]||""),tm=old?(a[1]||""):(a[2]||""),cs=a.slice(old?2:3).join("|").split(/[|;,\/]/).map(x=>x.trim()).filter(Boolean);let h=S.houses.find(x=>x.n.toLowerCase()===tm.toLowerCase());if(!h&&tm){h={n:tm,b:0};S.houses.push(h);nt++}let p=S.parts.find(x=>x.n.toLowerCase()===a[0].toLowerCase());if(!p){p={n:a[0],k:kl,h:h?h.n:(S.houses[0]||{}).n||"",comps:[],u:Date.now()};S.parts.push(p);nw++}else{if(h)p.h=h.n;if(kl)p.k=kl}cs.forEach(cn=>{let c=S.comps.find(x=>x.name.toLowerCase()===cn.toLowerCase());if(!c){c={id:++uid,cat:"General",type:"Individual",name:cn,res:[]};S.comps.push(c);nc++}if(!p.comps.includes(c.id))p.comps.push(c.id)})});ppClose();save();render();toast(nw+" new participants, "+nt+" new teams, "+nc+" new competitions")}
 function bulk(){const rows=$("#bk").value.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.includes("\t")?l.split("\t"):l.split(","));if(!rows.length)return toast("Paste some rows first");impRows(rows)}
 function bulkFile(f){if(!f)return;if(!window.XLSX)return toast("Spreadsheet reader not loaded (needs internet)");const r=new FileReader();r.onload=()=>{try{const wb=XLSX.read(r.result,{type:"array"});impRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""}))}catch(e){toast("Could not read that file")}};r.readAsArrayBuffer(f)}
 function sampleRows(){const A=S.houses[0]?S.houses[0].n:"Team A",B=S.houses[1]?S.houses[1].n:"Team B";return[["Ansif P","BCA 2",A,"Qiraath"],["Ansif P","BCA 2",A,"Speech"],["Riyas K","BA 1",B,"Qiraath, Poetry"],["Shafi M","BCom 3",A,"Quiz"]]}
@@ -190,7 +190,7 @@ rs.forEach((r,i)=>{
 
 x.fillStyle=OT;fo(400,24);x.fillText(S.set.posterNote,L,1208);
 return cv}
-function toast(m){let e=$("#ts");if(!e){e=document.createElement("div");e.id="ts";e.style.cssText="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--am);color:#333;border:2px solid #333;padding:10px 18px;border-radius:20px;font-weight:700;z-index:30;max-width:90%;text-align:center";document.body.appendChild(e)}e.textContent=m;e.style.bottom="28px";e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",3000)}
+function toast(m){let e=$("#ts");if(!e){e=document.createElement("div");e.id="ts";e.style.cssText="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--am);color:#333;border:2px solid #333;padding:10px 18px;border-radius:20px;font-weight:700;z-index:1200;max-width:90%;text-align:center";document.body.appendChild(e)}e.textContent=m;e.style.bottom="28px";e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",3000)}
 window.alert=toast;
 // ===== Breaking News (scrolling bar + admin box) =====
 function bnRender(){const el=$("#bn");if(!el)return;const m=(S.news||[]).map(x=>String(x||"").trim()).filter(Boolean);if(!m.length){el.className="";el.innerHTML="";return}const d=Math.max(20,Math.round(m.join(" ").length*.2+12));el.className="on";el.innerHTML='<div class="lb"><i></i>UPDATES</div><div class="vp"><div class="tk" style="--d:'+d+'s">'+m.map(esc).join('<span style="margin:0 28px;opacity:.7">→</span>')+'</div></div>'}
@@ -229,7 +229,7 @@ const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ssg=k=>{
 async function sha(t){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
 function login(){if(REMOTE&&OWNER===null)return`<h2>Admin</h2><div class="card mu">Checking access…</div>`;if(REMOTE&&!OWNER)return`<h2>Admin</h2><div class="card mu">The admin panel is private. Only the site owner can open it.</div>`;return `<h2>Admin Login</h2><div class="card"><input id="pw" type="password" placeholder="Admin password" onkeydown="if(event.key==='Enter')doLogin()"><br><br><button class="btn" onclick="doLogin()">Login</button></div>`}
 async function doLogin(){const v=$("#pw").value;try{const r=await fetch("/api/data?login=1",{method:"POST",headers:{"x-admin-password":v}});if(r.ok){admin=true;try{sessionStorage.setItem("adm","1");sessionStorage.setItem("apw",v)}catch(e){}render()}else if(r.status===401)toast("Wrong password");else toast("Server not ready — check the database setup")}catch(e){toast("Cannot reach the server")}}
-function lock(){admin=false;try{sessionStorage.removeItem("adm");sessionStorage.removeItem("apw")}catch(e){}render()}
+function lock(){ppClose();admin=false;try{sessionStorage.removeItem("adm");sessionStorage.removeItem("apw")}catch(e){}render()}
 
 let TP=[];function tap5(e){const n=Date.now();TP=TP.filter(t=>n-t<3000);TP.push(n);if(TP.length>=5){TP=[];e.preventDefault();location.hash="admin"}}
 // ===== ADMIN DASHBOARD LAYOUT (sidebar + top bar + one page per menu item) =====
@@ -251,7 +251,7 @@ site:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9
 };
 const ico=(k,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AICO[k]||""}</svg>`;
 const ASEC_MENU=[["dash","Dashboard"],["teams","Teams & Points"],["comp","Competitions"],["part","Participants"],["res","Results"],["tpl","Templates"],["sched","Schedule"],["stars","Stars"],["gal","Gallery"],["site","Site Settings"],["upd","Site Updates"]];
-function admSec(k){ASEC=k;document.querySelectorAll(".ash-page").forEach(p=>p.hidden=p.dataset.p!==k);document.querySelectorAll(".ash-menu button").forEach(b=>b.classList.toggle("on",b.dataset.p===k));window.scrollTo(0,0)}
+function admSec(k){ppClose();ASEC=k;document.querySelectorAll(".ash-page").forEach(p=>p.hidden=p.dataset.p!==k);document.querySelectorAll(".ash-menu button").forEach(b=>b.classList.toggle("on",b.dataset.p===k));window.scrollTo(0,0)}
 function admFilter(q){q=(q||"").trim().toLowerCase();document.querySelectorAll(".ash-menu button").forEach(b=>{b.hidden=!!q&&!b.dataset.l.toLowerCase().includes(q)})}
 const admPg=(k,t,sub,h)=>`<section class="ash-page" data-p="${k}"${ASEC===k?"":" hidden"}><h2>${t}</h2><div class="mu ash-sub">${sub}</div>${h}</section>`;
 function admStat(k,label,val,sub){return `<div class="ash-stat"><div class="ash-stat-h"><span>${label}</span><span class="ash-ic">${ico(k,16)}</span></div><b>${val}</b><small>${sub}</small></div>`}
@@ -324,7 +324,7 @@ function adminPanel(){const s=S;
 ${admPg("dash","Dashboard","Real-time operations dashboard – manage teams, competitions, results and the site",admDash())}
 ${admPg("teams","Teams & Points","Edit each team's total points, add or remove teams",teamsCard())}
 ${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compManageCard())}
-${admPg("part","Participants","Individual and group participants — add one by one or import from Excel",partsPage())}
+${partsSection()}
 ${admPg("res","Results","Publish results and edit competition results",`<div class="ash-dash"><div>${pubCard()+compListCard()}</div><div>${resCard()}</div></div>`)}
 ${admPg("tpl","Templates","Set the poster templates shown to visitors on Results",tplCard())}
 ${admPg("sched","Schedule","Upload or edit the OFF STAGE and ON STAGE schedules",schedCard()+onCard())}
@@ -347,15 +347,188 @@ function addRow(){const r=$("#rws");r.insertAdjacentHTML("beforeend",rowHtml(r.c
 function pick(el){const v=el.value.trim().toLowerCase();if(v&&[...document.querySelectorAll("#rws .pn")].some(x=>x!==el&&x.value.trim().toLowerCase()===v)){alert("This participant already has a position in this competition. One participant can take only one position.");el.value="";$("#pl").innerHTML=plopts(true);return}const cid=+($("#rc")?$("#rc").value:0);const cmp=S.comps.find(c=>c.id===cid);const isG=!!cmp&&cmp.type==="Group";const p=isG?(S.gparts||[]).find(g=>g.c===cid&&g.n.toLowerCase()===el.value.trim().toLowerCase()):S.parts.find(x=>x.n.toLowerCase()===el.value.trim().toLowerCase());if(p){const w=el.closest(".pr");w.querySelector(".ph").value=p.h;w.querySelector(".pk").value=isG?"":(p.k||"")}$("#pl").innerHTML=plopts(true)}
 function pp(f){if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1000/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);upP=c.toDataURL("image/jpeg",.75)};im.src=r.result};r.readAsDataURL(f)}
 function addR(){const c=S.comps.find(x=>x.id==$("#rc").value);if(!c)return;if(c.pub)return alert("Results for this competition are already published.");const seen=new Set();for(const x of document.querySelectorAll(".pn")){const k=x.value.trim().toLowerCase();if(!k)continue;if(seen.has(k))return alert("\""+x.value.trim()+"\" is added more than once. One participant can take only one position.");seen.add(k)}let n=0;document.querySelectorAll(".pr").forEach(r=>{const nm=r.querySelector(".pn").value.trim();if(!nm)return;c.res.push({pos:+r.querySelector(".pp").value||1,name:nm,h:r.querySelector(".ph").value,k:r.querySelector(".pk").value.trim()});n++});if(upP){c.poster=upP;upP=null;n++}if(!n)return alert("Nothing to publish");if(!c.pub)c.pub=Date.now();save();render()}
-function partCard(){return `<div class="card"><b>Participants</b> <span class="mu">(${S.parts.length})</span><br><br><div class="row"><input id="pn" placeholder="Participant name"><input id="pk" placeholder="Class (e.g. BCA 2)"><select id="pt">${hopts()}</select></div><div style="margin:10px 0">${indComps().map(c=>`<label style="margin-right:12px;display:inline-block"><input type="checkbox" class="pc" value="${c.id}" style="width:auto"> ${esc(c.name)}</label>`).join("")}</div><button class="btn" onclick="addP()">Add participant</button><br><br><b>Bulk add from Excel</b><div class="mu" style="font-size:13px;margin:4px 0 8px">Columns: Name | Class | Team | Competition. Paste rows straight from Excel, or upload an .xlsx / .csv file. The same person can appear on several rows, or list several competitions in one cell separated by commas. Missing teams and competitions are created automatically.</div><div style="font-size:12px;font-weight:700;margin-bottom:4px">Excel sheet reference (first sheet, first row can be a header)</div><div class="tbl" style="margin-bottom:8px"><table style="border:1px solid var(--bd)"><tr class="mu"><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td class="mu">1</td><th>Name</th><th>Class</th><th>Team</th><th>Competition</th></tr>${sampleRows().map((r,i)=>`<tr><td class="mu">${i+2}</td>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div><div class="mu" style="font-size:12px;margin-bottom:8px">Rows 2–3: same person on two rows = two competitions. Row 4: several competitions in one cell. Column A = participant, B = class, C = team, D = competition(s).</div><button class="btn s" onclick="useSample()">Copy sample into the box</button><br><br><textarea id="bk" rows="5" placeholder="Ansif P\tBCA 2\tTeam Zahora\tQiraath\nAnsif P\tBCA 2\tTeam Zahora\tSpeech"></textarea><br><br><button class="btn s" onclick="bulk()">Import pasted rows</button> <input type="file" accept=".xlsx,.xls,.csv" onchange="bulkFile(this.files[0])" style="margin-top:8px">${S.parts.length?`<div class="tbl"><table>${S.parts.map((p,i)=>`<tr><td><input value="${esc(p.n)}" data-a="pn" data-i="${i}"></td><td><input value="${esc(p.k||"")}" data-a="pk" data-i="${i}" placeholder="Class" style="width:110px"></td><td><select style="width:auto" data-a="ph" data-i="${i}">${hsel(p.h)}</select></td><td><div style="display:flex;align-items:center;gap:10px;justify-content:space-between"><span>${p.comps.map(id=>esc((S.comps.find(c=>c.id===id)||{name:"?"}).name)).join(", ")}</span><button class="btn s" style="padding:2px 10px;flex:none" onclick="PEDIT=${i};render()">Edit</button></div></td><td><button class="btn d" style="padding:2px 10px" onclick="S.parts.splice(${i},1);save();render()">×</button></td></tr>`).join("")}</table></div>`:""}${PEDIT!==null&&S.parts[PEDIT]?peModal():""}</div>`}
 // ===== Participants: Individual / Group split =====
 let PSUB="ind";
 const grpComps=()=>S.comps.filter(c=>c.type==="Group");
 const indComps=()=>S.comps.filter(c=>c.type!=="Group");
-function partsPage(){
-  const tabs=`<div class="row" style="margin-bottom:12px"><button class="btn ${PSUB==="ind"?"":"s"}" onclick="PSUB='ind';render()">Individual</button><button class="btn ${PSUB==="grp"?"":"s"}" onclick="PSUB='grp';render()">Group</button></div>`;
-  return tabs+(PSUB==="grp"?groupCard():importCard()+partCard());
+// ===== Participants page: table + "New Participant" drawer =====
+let PQ="",PFC="",PFT="",PFG="",PLIM=50,PM=null;
+const GENDERS=["Male","Female"];
+Object.assign(AICO,{
+search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+dots:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+x:'<path d="M18 6L6 18M6 6l12 12"/>',
+upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+trash:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
+});
+const ppCats=()=>[...new Set([...CATS,...(S.parts||[]).map(p=>p.cat).filter(Boolean)])];
+const ppInit=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+const ppCn=p=>parseInt(p.cn,10)||0;
+const ppNext=()=>Math.max(1000,...(S.parts||[]).map(ppCn))+1;
+function ppAgo(t){
+  if(!t)return "—";
+  const s=(Date.now()-t)/1000;
+  if(s<60)return "just now";
+  for(const[n,l]of [[31536000,"year"],[2592000,"month"],[604800,"week"],[86400,"day"],[3600,"hour"],[60,"minute"]]){
+    if(s>=n){const v=Math.floor(s/n);return v+" "+l+(v>1?"s":"")+" ago"}
+  }
+  return "just now";
 }
+function ppList(){
+  const q=PQ.trim().toLowerCase();
+  return S.parts.map((p,i)=>({p,i}))
+    .filter(({p})=>(!PFC||p.cat===PFC)&&(!PFT||p.h===PFT)&&(!PFG||p.g===PFG)&&(!q||[p.n,p.k,p.cn,p.cat,p.h].some(v=>String(v||"").toLowerCase().includes(q))))
+    .sort((a,b)=>(ppCn(a.p)||1e12)-(ppCn(b.p)||1e12)||a.i-b.i);
+}
+const ppAvatar=p=>p.img?`<img class="pp-av" src="${esc(p.img)}" alt="">`:`<span class="pp-av" aria-hidden="true">${esc(ppInit(p.n))}</span>`;
+function ppRows(){
+  if(!S.parts.length)return `<tr><td colspan="7" class="pp-empty">No participants yet. Press <b>New Participant</b> to add one, or <b>Import</b> an Excel sheet.</td></tr>`;
+  const L=ppList();
+  if(!L.length)return `<tr><td colspan="7" class="pp-empty">No participants match your search or filters.</td></tr>`;
+  return L.slice(0,PLIM).map(({p,i})=>`<tr><td><div class="pp-nm">${ppAvatar(p)}<div><b>${esc(p.n)}</b>${p.k?`<small>${esc(p.k)}</small>`:""}</div></div></td><td>${p.cn?esc(p.cn):"—"}</td><td>${esc(p.cat||"—")}</td><td>${esc(p.h||"—")}</td><td class="pp-c-g">${esc(p.g||"—")}</td><td class="pp-c-u">${ppAgo(p.u)}</td><td class="pp-c-m"><button type="button" class="pp-dots" aria-label="Actions for ${esc(p.n)}" aria-haspopup="menu" onclick="ppMenu(event,${i})">${ico("dots",18)}</button></td></tr>`).join("")
+    +(L.length>PLIM?`<tr><td colspan="7" class="pp-more"><button type="button" class="btn s" onclick="PLIM+=50;ppRefresh()">Show more (${L.length-PLIM} left)</button></td></tr>`:"");
+}
+function ppCount(){const n=ppList().length,t=S.parts.length;return `Showing ${Math.min(n,PLIM)} of ${n} participant${n===1?"":"s"}${n!==t?" (filtered from "+t+")":""}`}
+function ppRefresh(){const b=$("#pp-tb");if(b)b.innerHTML=ppRows();const c=$("#pp-cnt");if(c)c.textContent=ppCount()}
+function ppTable(){
+  const so=(list,v,all)=>`<option value="">${all}</option>`+list.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  return `<div class="pp-bar"><div class="pp-sbox">${ico("search",16)}<input type="search" id="pp-q" value="${esc(PQ)}" placeholder="Search participants…" aria-label="Search participants" oninput="PQ=this.value;PLIM=50;ppRefresh()"></div>
+<div class="pp-fl"><select aria-label="Filter by category" onchange="PFC=this.value;PLIM=50;ppRefresh()">${so(ppCats(),PFC,"All Categories")}</select><select aria-label="Filter by team" onchange="PFT=this.value;PLIM=50;ppRefresh()">${so(S.houses.map(h=>h.n),PFT,"All Teams")}</select><select aria-label="Filter by gender" onchange="PFG=this.value;PLIM=50;ppRefresh()">${so(GENDERS,PFG,"All Genders")}</select></div></div>
+<div class="pp-tw"><div class="tbl"><table class="pp-t"><thead><tr><th>Name</th><th>Chest No.</th><th>Category</th><th>Team</th><th class="pp-c-g">Gender</th><th class="pp-c-u">Last Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="pp-tb">${ppRows()}</tbody></table></div><div class="pp-foot" id="pp-cnt">${ppCount()}</div></div>`;
+}
+function partsSection(){
+  const g=PSUB==="grp";
+  const head=`<div class="pp-head"><div><h2>${g?"Group Participants":"Participants"}</h2><div class="mu ash-sub">${g?"Group entries for group competitions":"Manage registrations and chest numbers"}</div></div><div class="pp-act">${g?`<button type="button" class="btn s" onclick="PSUB='ind';render()">← Participants</button>`:`<button type="button" class="btn s" onclick="ppImport()">${ico("upload",16)} Import</button><button type="button" class="btn s" onclick="PSUB='grp';render()">Groups</button><button type="button" class="btn" onclick="ppOpen()">${ico("plus",16)} New Participant</button>`}</div></div>`;
+  return `<section class="ash-page" data-p="part"${ASEC==="part"?"":" hidden"}>${head}${g?groupCard():importCard()+ppTable()}</section>`;
+}
+
+/* ---------- drawer ---------- */
+function ppOpen(i){
+  const p=i==null?null:S.parts[i];
+  PM=p?{i,ed:true,cat:p.cat||"",h:p.h||"",name:p.n,k:p.k||"",g:p.g||"",cn:p.cn||"",comps:[...(p.comps||[])],img:p.img||"",old:p.img||"",man:true,mem:null}
+      :{i:null,ed:false,cat:"",h:"",name:"",k:"",g:"",cn:ppNext(),comps:[],img:"",old:"",man:false,mem:null};
+  ppMenuX();ppDrawer();
+}
+function ppReset(){Object.assign(PM,{i:null,mem:null,name:"",k:"",g:"",comps:[],img:"",old:""})}
+function ppTeam(v){PM.h=v;if(PM.mem!=null)ppReset();ppDrawer()}
+function ppMan(on){if(on&&PM.mem!=null)ppReset();PM.man=on;ppDrawer()}
+function ppUnpick(){ppReset();ppDrawer()}
+function ppComp(id,on){PM.comps=PM.comps.filter(x=>x!==id);if(on)PM.comps.push(id)}
+function ppMem(q){
+  const l=$("#pp-cbl");if(!l||!PM)return;
+  if(!PM.h){l.innerHTML='<div class="pp-cbe">Select a team first.</div>';l.hidden=false;return}
+  q=(q||"").trim().toLowerCase();
+  const L=S.parts.map((p,i)=>({p,i})).filter(({p})=>p.h===PM.h&&!p.cn&&(!q||p.n.toLowerCase().includes(q)||String(p.k||"").toLowerCase().includes(q))).slice(0,30);
+  l.innerHTML=L.length?L.map(({p,i})=>`<button type="button" onmousedown="event.preventDefault();ppPick(${i})"><b>${esc(p.n)}</b>${p.k?`<small>${esc(p.k)}</small>`:""}</button>`).join(""):'<div class="pp-cbe">No members without a chest number in this team. Tick “Participant not listed” to add someone new.</div>';
+  l.hidden=false;
+}
+function ppPick(i){
+  const p=S.parts[i];if(!p||!PM)return;
+  Object.assign(PM,{i,mem:i,name:p.n,k:p.k||"",g:p.g||"",cat:PM.cat||p.cat||"",comps:[...(p.comps||[])],img:p.img||"",old:p.img||""});
+  ppDrawer();
+}
+async function ppPhoto(f){
+  if(!f||!PM)return;
+  if(!/^image\//.test(f.type))return toast("Please choose an image file");
+  if(f.size>5*1024*1024)return toast("That photo is larger than 5MB");
+  try{PM.img=await b2d(await shrinkB(f,480,.82));ppDrawer()}catch(e){toast("Could not read that photo")}
+}
+function ppDrawer(){
+  const m=PM;if(!m)return;
+  let el=$("#pdr"),first=false;
+  if(!el||el.dataset.k!=="d"){
+    if(el)el.remove();
+    el=document.createElement("div");el.id="pdr";el.dataset.k="d";el.className="pp-ov";
+    el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+    document.body.appendChild(el);document.body.style.overflow="hidden";first=true;
+  }
+  const sc=el.querySelector(".pp-bd"),top=sc?sc.scrollTop:0;
+  const opt=(list,v,ph)=>`<option value="">${ph}</option>`+list.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  const showName=m.ed||m.man||m.mem!=null;
+  const member=m.ed||m.man?"":`<label class="pp-l" for="pp-mq">Member</label>`+(m.mem!=null
+    ?`<div class="pp-chip"><span><b>${esc(m.name)}</b>${m.k?` <span class="mu">${esc(m.k)}</span>`:""}</span><button type="button" class="pp-x sm" aria-label="Clear member" onclick="ppUnpick()">${ico("x",14)}</button></div>`
+    :`<div class="pp-cb"><input id="pp-mq" type="text" autocomplete="off" placeholder="Search and select a member" oninput="ppMem(this.value)" onfocus="ppMem(this.value)"><div class="pp-cbl" id="pp-cbl" hidden></div></div><div class="mu pp-hint">Members already imported from Excel that have no chest number yet.</div>`);
+  const manual=m.ed?"":`<label class="pp-chk"><input type="checkbox"${m.man?" checked":""} onchange="ppMan(this.checked)"> Participant not listed? Enter manually</label>`;
+  const nm=showName?`<label class="pp-l" for="pp-n">Name</label><input id="pp-n" value="${esc(m.name)}" maxlength="80" placeholder="Full name" oninput="PM.name=this.value"><label class="pp-l" for="pp-k">Class</label><input id="pp-k" value="${esc(m.k)}" maxlength="30" placeholder="e.g. BCA 2" oninput="PM.k=this.value">`:"";
+  const ic=indComps();
+  const comps=`<div class="pp-l">Competitions</div>`+(ic.length?`<div class="pp-cs">${ic.map(c=>`<label><input type="checkbox"${m.comps.includes(c.id)?" checked":""} onchange="ppComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Individual competitions yet. Create one on the Competitions page.</div>`);
+  const photo=`<div class="pp-l">Participant Photo</div><div class="pp-drop" id="pp-drop" tabindex="0" role="button" aria-label="Choose participant photo" onclick="$('#pp-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('#pp-file').click()}" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');ppPhoto(event.dataTransfer.files[0])">${m.img
+    ?`<img src="${esc(m.img)}" alt="Photo preview"><span>Click or drop to replace</span><button type="button" class="btn s" onclick="event.stopPropagation();PM.img='';ppDrawer()">Remove photo</button>`
+    :`${ico("upload",32)}<span>Drop file here, or click to select</span><small>Max size: 5MB</small>`}</div><input type="file" id="pp-file" accept="image/*" hidden onchange="ppPhoto(this.files[0]);this.value=''"><div class="mu pp-hint">Upload a photo (max 5MB)</div>`;
+  const title=m.ed?"Edit Participant":"New Participant";
+  el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${title}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
+<div class="pp-bd"><label class="pp-l" for="pp-cat">Category</label><select id="pp-cat" onchange="PM.cat=this.value">${opt(ppCats(),m.cat,"Select Category")}</select>
+<label class="pp-l" for="pp-team">Team</label><select id="pp-team" onchange="ppTeam(this.value)">${opt(S.houses.map(h=>h.n),m.h,"Select Team")}</select>
+${member}${manual}${nm}
+<div class="pp-2"><div><label class="pp-l" for="pp-g">Gender</label><select id="pp-g" onchange="PM.g=this.value">${opt(GENDERS,m.g,"Select Gender")}</select></div><div><label class="pp-l" for="pp-cn">Chest No.</label><input id="pp-cn" type="number" min="1" step="1" value="${esc(m.cn)}" oninput="PM.cn=this.value"></div></div>
+${comps}${photo}</div>
+<div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="ppSave()">${m.ed?"Save changes":"Add participant"}</button></div></aside>`;
+  const nb=el.querySelector(".pp-bd");if(nb)nb.scrollTop=top;
+  noSpell(el);
+  if(first){const f=el.querySelector("select");if(f)f.focus()}
+}
+function ppSave(){
+  const m=PM;if(!m)return;
+  const showName=m.ed||m.man||m.mem!=null,name=showName?(m.name||"").trim():"";
+  if(!m.cat)return toast("Select a category");
+  if(!m.h)return toast("Select a team");
+  if(!name)return toast(showName?"Enter the participant’s name":"Select a member, or tick “Participant not listed”");
+  const cn=parseInt(m.cn,10);
+  if(!cn||cn<1)return toast("Enter a valid chest number");
+  if(S.parts.some((p,i)=>i!==m.i&&ppCn(p)===cn))return toast("Chest number "+cn+" is already used");
+  if(S.parts.some((p,i)=>i!==m.i&&p.n.toLowerCase()===name.toLowerCase()))return toast("A participant named “"+name+"” already exists");
+  const was=m.i!=null;let p;
+  if(was){p=S.parts[m.i];const o=p.n;if(o!==name)S.comps.forEach(c=>(c.res||[]).forEach(r=>{if(r.name===o)r.name=name}))}
+  else{p={};S.parts.push(p)}
+  if(m.old&&m.old!==m.img){const pth=imgPath(m.old);if(pth)PD.push(pth)}
+  Object.assign(p,{n:name,k:(m.k||"").trim(),h:m.h,cat:m.cat,g:m.g,cn,comps:[...m.comps],u:Date.now()});
+  if(m.img)p.img=m.img;else delete p.img;
+  ppClose();save();render();
+  toast((m.ed||was?"Participant updated":"Participant added")+" — press Update site to publish");
+}
+function ppDel(i){
+  const p=S.parts[i];if(!p)return;
+  if(p.img){const pth=imgPath(p.img);if(pth)PD.push(pth)}
+  S.parts.splice(i,1);save();render();toast("Participant removed — press Update site to publish");
+}
+function ppClose(){PM=null;const e=$("#pdr");if(e)e.remove();document.body.style.overflow="";ppMenuX()}
+
+/* ---------- import from Excel (modal) ---------- */
+function ppImport(){
+  ppClose();
+  const el=document.createElement("div");el.id="pdr";el.dataset.k="i";el.className="pp-ov pp-mid";
+  el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+  el.innerHTML=`<div class="card pp-imp" role="dialog" aria-modal="true" aria-labelledby="pp-ittl"><div class="pp-ih"><h3 id="pp-ittl">Import from Excel</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></div>
+<div class="mu" style="font-size:13px;margin:8px 0 10px">Columns: Name | Class | Team | Competition. Paste rows straight from Excel, or upload an .xlsx / .csv file. The same person can appear on several rows, or list several competitions in one cell separated by commas. Missing teams and competitions are created automatically.</div>
+<div class="tbl" style="margin-bottom:8px"><table style="border:1px solid var(--bd)"><tr class="mu"><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td class="mu">1</td><th>Name</th><th>Class</th><th>Team</th><th>Competition</th></tr>${sampleRows().map((r,i)=>`<tr><td class="mu">${i+2}</td>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>
+<button type="button" class="btn s" onclick="useSample()">Copy sample into the box</button><br><br>
+<textarea id="bk" rows="5" placeholder="Ansif P\tBCA 2\tTeam Zahora\tQiraath"></textarea><br><br>
+<div class="row" style="align-items:center"><button type="button" class="btn" onclick="bulk()">Import pasted rows</button><input type="file" accept=".xlsx,.xls,.csv" onchange="bulkFile(this.files[0])"></div></div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";noSpell(el);
+}
+
+/* ---------- row menu ---------- */
+function ppMenuX(){const m=$("#pp-menu");if(m)m.remove()}
+function ppMenu(e,i){
+  e.stopPropagation();
+  const old=$("#pp-menu"),same=old&&old.dataset.i==i;ppMenuX();if(same)return;
+  const r=e.currentTarget.getBoundingClientRect(),m=document.createElement("div");
+  m.id="pp-menu";m.className="pp-menu";m.dataset.i=i;m.setAttribute("role","menu");
+  m.addEventListener("click",ev=>ev.stopPropagation());
+  m.innerHTML=`<button type="button" role="menuitem" onclick="ppOpen(${i})">${ico("edit",15)}<span>Edit</span></button><button type="button" role="menuitem" class="dg" onclick="cf(this,()=>ppDel(${i}))">${ico("trash",15)}<span>Delete</span></button>`;
+  document.body.appendChild(m);
+  const h=m.offsetHeight;
+  m.style.right=Math.max(8,innerWidth-r.right)+"px";
+  m.style.top=(r.bottom+4+h>innerHeight?Math.max(8,r.top-4-h):r.bottom+4)+"px";
+  const f=m.querySelector("button");if(f)f.focus();
+}
+document.addEventListener("click",ppMenuX);
+window.addEventListener("scroll",ppMenuX,true);
+window.addEventListener("resize",ppMenuX);
+document.addEventListener("mousedown",e=>{const l=$("#pp-cbl");if(l&&!e.target.closest(".pp-cb"))l.hidden=true});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("#pp-menu"))ppMenuX();else if($("#pdr"))ppClose()});
 function groupCard(){
   const gc=grpComps(),gp=S.gparts||[];
   if(!gc.length)return `<div class="card mu">No Group competitions yet. Create one with type "Group" on the Competitions page first.</div>`;
@@ -416,7 +589,6 @@ function gBulkFile(f){
 // ===== end Participants split =====
 function togPC(id,on){const p=S.parts[PEDIT];if(!p)return;p.comps=p.comps||[];id=+id;if(on){if(!p.comps.includes(id))p.comps.push(id)}else p.comps=p.comps.filter(x=>x!==id);save();render()}
 function peModal(){const p=S.parts[PEDIT];return `<div onclick="if(event.target===this){PEDIT=null;render()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:999"><div class="card" style="max-width:460px;width:100%;max-height:85vh;overflow:auto"><b>Edit competitions</b> <span class="mu">— ${esc(p.n)}</span><div class="mu" style="font-size:13px;margin:6px 0 12px">Tick the competitions this participant takes part in.</div>${indComps().length?indComps().map(c=>`<label style="display:block;margin:8px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin-right:8px" ${p.comps.includes(c.id)?"checked":""} onchange="togPC(${c.id},this.checked)"> ${esc(c.name)}</label>`).join(""):`<div class="mu" style="font-size:13px">No Individual competitions yet. Create one with type "Individual" on the Competitions page.</div>`}<div style="margin-top:14px;text-align:right"><button class="btn" onclick="PEDIT=null;render()">Done</button></div></div></div>`}
-function addP(){const n=$("#pn").value.trim();if(!n)return;S.parts.push({n,k:$("#pk").value.trim(),h:$("#pt").value,comps:[...document.querySelectorAll(".pc:checked")].map(x=>+x.value)});save();render()}
 function bulkOld(){let k=0,bad=0;$("#bk").value.split("\n").forEach(l=>{const a=l.split(",").map(x=>x.trim());if(!a[0])return;const h=S.houses.find(x=>x.n.toLowerCase()===(a[1]||"").toLowerCase());if(!h){bad++;return}const cs=(a[2]||"").split("|").map(x=>S.comps.find(c=>c.name.toLowerCase()===x.trim().toLowerCase())).filter(Boolean).map(c=>c.id);S.parts.push({n:a[0],h:h.n,comps:cs});k++});save();render();if(bad)alert(bad+" line(s) skipped: unknown team")}
 function shrinkB(f,w,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,w/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error("encode")),"image/jpeg",q)};im.onerror=()=>rej(new Error("image"));im.src=r.result};r.readAsDataURL(f)})}
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
@@ -500,7 +672,7 @@ RVIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.c
 document.querySelectorAll("#app h2,#app .card,#app .rc,#app .grid>*,#app .bkw").forEach(el=>{if(el.parentElement&&el.parentElement.closest(".rv"))return;el.style.setProperty("--d",([...el.parentElement.children].indexOf(el)%6)*.06+"s");el.classList.add("rv");RVIO.observe(el)})}
 // ===== end Scroll reveal =====
 
-function render(){const [r,q]=(location.hash.slice(1)||"home").split("?");nav(r);document.body.classList.toggle("adm",r==="admin");document.body.classList.toggle("ash",r==="admin"&&admin);document.documentElement.classList.toggle("adm",r==="admin");bnRender();document.title=S.set.name+" | Annual Arts & Cultural Fest";$("#ft").textContent=S.set.footer+(S.upd?" • Updated "+new Date(S.upd).toLocaleString():"");clearInterval(tmr);
+function render(){const [r,q]=(location.hash.slice(1)||"home").split("?");if(r!=="admin")ppClose();nav(r);document.body.classList.toggle("adm",r==="admin");document.body.classList.toggle("ash",r==="admin"&&admin);document.documentElement.classList.toggle("adm",r==="admin");bnRender();document.title=S.set.name+" | Annual Arts & Cultural Fest";$("#ft").textContent=S.set.footer+(S.upd?" • Updated "+new Date(S.upd).toLocaleString():"");clearInterval(tmr);
 $("#app").innerHTML=!LOADED&&r!=="admin"&&r!=="brochure"?'<div class="card mu">Loading…</div>':r==="result"?result(q):r==="gallery"?`<h2>Festival Gallery</h2>${gal()}<p>${morePhotos()}</p>`:r==="about"?about():r==="brochure"?brochure():r==="schedule"?schedule():r==="admin"?(admin?adminPanel():login()):home();
 if(LOADED&&(r==="home"||!r)){fill();tick();tmr=setInterval(tick,1000)}if(window.LK!==location.hash){window.scrollTo(0,0);window.LK=location.hash}fx();bar();if(r==="brochure")bkUI();reveal(r);if(r==="admin")noSpell()}
 addEventListener("hashchange",render);[0,1,2].forEach(loadBg);loadLogo();const rs=()=>{try{const sc=sessionStorage.getItem("sc");if(sc){sessionStorage.removeItem("sc");window.scrollTo(0,+sc)}}catch(e){}};if(REMOTE){try{const hs=sessionStorage.getItem("hs");if(hs&&!location.hash)location.hash=hs;sessionStorage.removeItem("hs")}catch(e){}}render();loadData(true);setInterval(()=>loadData(false),8000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadData(false)});setTimeout(rs,300);if(document.fonts)Promise.all(["300","400","600","700","800"].map(w=>document.fonts.load(w+" 20px Sora"))).then(render).catch(()=>{});
