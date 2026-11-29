@@ -191,3 +191,4 @@ img.pp-av{display:block;background:#1a1a1a;border-color:#333}
 
 .pp-chs{display:flex;flex-wrap:wrap;gap:6px}
 .pp-chp{display:inline-block;border:1px solid #333;background:#141414;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600;white-space:nowrap}
+.pp-addc{margin-top:10px;flex-wrap:nowrap;align-items:center}.pp-addc input{min-width:0}.pp-addc .btn{flex:none;min-width:0;display:inline-flex;align-items:center;gap:6px}
