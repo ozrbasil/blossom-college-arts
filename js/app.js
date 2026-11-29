@@ -528,6 +528,12 @@ function gOpen(i){
   GM=g?{key:g.k,n:g.n,h:g.h,cs:[...g.cs]}:{key:null,n:"",h:"",cs:[]};
   ppMenuX();gDrawer();
 }
+function gAddComp(){
+  const v=($("#g-cn")||{}).value;const n=(v||"").trim();
+  if(!n)return toast("Type the competition name");
+  if(S.comps.some(c=>c.name.toLowerCase()===n.toLowerCase()))return toast("A competition with that name already exists");
+  const id=Date.now();S.comps.push({id,type:"Group",name:n,res:[]});GM.cs.push(id);save();gDrawer();
+}
 function gComp(id,on){GM.cs=GM.cs.filter(x=>x!==id);if(on)GM.cs.push(id)}
 function gDrawer(){
   const m=GM;if(!m)return;
@@ -539,7 +545,7 @@ function gDrawer(){
     document.body.appendChild(el);document.body.style.overflow="hidden";first=true;
   }
   const gc=grpComps(),ed=m.key!=null;
-  const comps=`<div class="pp-l">Competitions</div>`+(gc.length?`<div class="pp-cs">${gc.map(c=>`<label><input type="checkbox"${m.cs.includes(c.id)?" checked":""} onchange="gComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Group competitions yet. Create one with type “Group” on the Competitions page.</div>`);
+  const comps=`<div class="pp-l">Competitions</div>`+(gc.length?`<div class="pp-cs">${gc.map(c=>`<label><input type="checkbox"${m.cs.includes(c.id)?" checked":""} onchange="gComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Group competitions yet. Add one below.</div>`)+`<div class="row pp-addc"><input id="g-cn" placeholder="Add a Group competition" maxlength="80" onkeydown="if(event.key==='Enter'){event.preventDefault();gAddComp()}"><button type="button" class="btn s" onclick="gAddComp()">${ico("plus",16)} Add</button></div><div class="mu pp-hint">Only Group-type competitions are listed here.</div>`;
   el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${ed?"Edit Group":"New Group"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
 <div class="pp-bd"><label class="pp-l" for="g-n">Name</label><input id="g-n" value="${esc(m.n)}" maxlength="80" placeholder="Group name" oninput="GM.n=this.value"><label class="pp-l" for="g-t">Team</label><select id="g-t" onchange="GM.h=this.value"><option value="">Select Team</option>${S.houses.map(h=>`<option value="${esc(h.n)}"${h.n===m.h?" selected":""}>${esc(h.n)}</option>`).join("")}</select>${comps}</div>
 <div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="gSave()">${ed?"Save changes":"Add group"}</button></div></aside>`;
