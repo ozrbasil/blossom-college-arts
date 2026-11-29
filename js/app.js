@@ -352,8 +352,13 @@ let PSUB="ind";
 const grpComps=()=>S.comps.filter(c=>c.type==="Group");
 const indComps=()=>S.comps.filter(c=>c.type!=="Group");
 // ===== Participants page: table + "New Participant" drawer =====
-let PQ="",PFC="",PFT="",PFG="",PLIM=50,PM=null;
-const GENDERS=["Male","Female"];
+let PQ="",PFY="",PFT="",PLIM=50,PM=null;
+const YEARS=["1st Year","2nd Year","3rd Year"];
+const YC={
+"1st Year":["Bcom Finance","B.A. English","B.A. Economics","B.A. Sociology","Bcom Taxation","BBA","Bcom CA","M.Sc. Chemistry","B.Sc. Psychology","M.Sc. Psychology","BCA","B.Sc. CS","B.Sc. Microbiology","B.Sc. Chemistry","BSW","B.Sc. AI"],
+"2nd Year":["Bcom Finance","B.A. English","M.A. English","B.A. Economics","B.A. Sociology","Bcom Taxation","BBA","Bcom CA","M.Sc. Chemistry","B.Sc. Psychology","M.Sc. Psychology","BCA","B.Sc. CS","B.Sc. Microbiology","M.Com","B.Sc. Chemistry","B.Sc. Physics","B.Sc. AI"],
+"3rd Year":["Bcom Finance","B.A. English","B.A. Economics","B.A. Sociology","Bcom Taxation","BBA","Bcom CA","B.Sc. Psychology","BCA","B.Sc. CS","B.Sc. Microbiology","B.Sc. Physics"]
+};
 Object.assign(AICO,{
 search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
@@ -363,56 +368,52 @@ upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 
 edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
 trash:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
 });
-const ppCats=()=>[...new Set([...CATS,...(S.parts||[]).map(p=>p.cat).filter(Boolean)])];
 const ppInit=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
-const ppCn=p=>parseInt(p.cn,10)||0;
-const ppNext=()=>Math.max(1000,...(S.parts||[]).map(ppCn))+1;
-function ppAgo(t){
-  if(!t)return "—";
-  const s=(Date.now()-t)/1000;
-  if(s<60)return "just now";
-  for(const[n,l]of [[31536000,"year"],[2592000,"month"],[604800,"week"],[86400,"day"],[3600,"hour"],[60,"minute"]]){
-    if(s>=n){const v=Math.floor(s/n);return v+" "+l+(v>1?"s":"")+" ago"}
-  }
-  return "just now";
+/* split a stored participant into {y,c}; works for old rows whose class text is already "3rd Year BCA" */
+function ppParse(p){
+  if(p.y&&p.c)return{y:p.y,c:p.c};
+  const k=String(p.k||"");
+  for(const y of YEARS)if(k.startsWith(y+" ")){const c=k.slice(y.length+1);if((YC[y]||[]).includes(c))return{y,c}}
+  return{y:"",c:""};
 }
+const ppComps=p=>(p.comps||[]).map(id=>(S.comps.find(c=>c.id===id)||{}).name).filter(Boolean).join(", ");
 function ppList(){
   const q=PQ.trim().toLowerCase();
   return S.parts.map((p,i)=>({p,i}))
-    .filter(({p})=>(!PFC||p.cat===PFC)&&(!PFT||p.h===PFT)&&(!PFG||p.g===PFG)&&(!q||[p.n,p.k,p.cn,p.cat,p.h].some(v=>String(v||"").toLowerCase().includes(q))))
-    .sort((a,b)=>(ppCn(a.p)||1e12)-(ppCn(b.p)||1e12)||a.i-b.i);
+    .filter(({p})=>(!PFY||String(p.k||"").startsWith(PFY+" "))&&(!PFT||p.h===PFT)&&(!q||[p.n,p.k,p.h,ppComps(p)].some(v=>String(v||"").toLowerCase().includes(q))));
 }
 const ppAvatar=p=>p.img?`<img class="pp-av" src="${esc(p.img)}" alt="">`:`<span class="pp-av" aria-hidden="true">${esc(ppInit(p.n))}</span>`;
 function ppRows(){
-  if(!S.parts.length)return `<tr><td colspan="7" class="pp-empty">No participants yet. Press <b>New Participant</b> to add one, or <b>Import</b> an Excel sheet.</td></tr>`;
+  if(!S.parts.length)return `<tr><td colspan="5" class="pp-empty">No participants yet. Press <b>New Participant</b> to add one, or <b>Import</b> an Excel sheet.</td></tr>`;
   const L=ppList();
-  if(!L.length)return `<tr><td colspan="7" class="pp-empty">No participants match your search or filters.</td></tr>`;
-  return L.slice(0,PLIM).map(({p,i})=>`<tr><td><div class="pp-nm">${ppAvatar(p)}<div><b>${esc(p.n)}</b>${p.k?`<small>${esc(p.k)}</small>`:""}</div></div></td><td>${p.cn?esc(p.cn):"—"}</td><td>${esc(p.cat||"—")}</td><td>${esc(p.h||"—")}</td><td class="pp-c-g">${esc(p.g||"—")}</td><td class="pp-c-u">${ppAgo(p.u)}</td><td class="pp-c-m"><button type="button" class="pp-dots" aria-label="Actions for ${esc(p.n)}" aria-haspopup="menu" onclick="ppMenu(event,${i})">${ico("dots",18)}</button></td></tr>`).join("")
-    +(L.length>PLIM?`<tr><td colspan="7" class="pp-more"><button type="button" class="btn s" onclick="PLIM+=50;ppRefresh()">Show more (${L.length-PLIM} left)</button></td></tr>`:"");
+  if(!L.length)return `<tr><td colspan="5" class="pp-empty">No participants match your search or filters.</td></tr>`;
+  return L.slice(0,PLIM).map(({p,i})=>`<tr><td><div class="pp-nm">${ppAvatar(p)}<b>${esc(p.n)}</b></div></td><td>${esc(p.k||"—")}</td><td>${esc(p.h||"—")}</td><td class="pp-c-g pp-cmp">${esc(ppComps(p)||"—")}</td><td class="pp-c-m"><button type="button" class="pp-dots" aria-label="Actions for ${esc(p.n)}" aria-haspopup="menu" onclick="ppMenu(event,${i})">${ico("dots",18)}</button></td></tr>`).join("")
+    +(L.length>PLIM?`<tr><td colspan="5" class="pp-more"><button type="button" class="btn s" onclick="PLIM+=50;ppRefresh()">Show more (${L.length-PLIM} left)</button></td></tr>`:"");
 }
 function ppCount(){const n=ppList().length,t=S.parts.length;return `Showing ${Math.min(n,PLIM)} of ${n} participant${n===1?"":"s"}${n!==t?" (filtered from "+t+")":""}`}
 function ppRefresh(){const b=$("#pp-tb");if(b)b.innerHTML=ppRows();const c=$("#pp-cnt");if(c)c.textContent=ppCount()}
 function ppTable(){
   const so=(list,v,all)=>`<option value="">${all}</option>`+list.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join("");
   return `<div class="pp-bar"><div class="pp-sbox">${ico("search",16)}<input type="search" id="pp-q" value="${esc(PQ)}" placeholder="Search participants…" aria-label="Search participants" oninput="PQ=this.value;PLIM=50;ppRefresh()"></div>
-<div class="pp-fl"><select aria-label="Filter by category" onchange="PFC=this.value;PLIM=50;ppRefresh()">${so(ppCats(),PFC,"All Categories")}</select><select aria-label="Filter by team" onchange="PFT=this.value;PLIM=50;ppRefresh()">${so(S.houses.map(h=>h.n),PFT,"All Teams")}</select><select aria-label="Filter by gender" onchange="PFG=this.value;PLIM=50;ppRefresh()">${so(GENDERS,PFG,"All Genders")}</select></div></div>
-<div class="pp-tw"><div class="tbl"><table class="pp-t"><thead><tr><th>Name</th><th>Chest No.</th><th>Category</th><th>Team</th><th class="pp-c-g">Gender</th><th class="pp-c-u">Last Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="pp-tb">${ppRows()}</tbody></table></div><div class="pp-foot" id="pp-cnt">${ppCount()}</div></div>`;
+<div class="pp-fl"><select aria-label="Filter by year" onchange="PFY=this.value;PLIM=50;ppRefresh()">${so(YEARS,PFY,"All Years")}</select><select aria-label="Filter by team" onchange="PFT=this.value;PLIM=50;ppRefresh()">${so(S.houses.map(h=>h.n),PFT,"All Teams")}</select></div></div>
+<div class="pp-tw"><div class="tbl"><table class="pp-t"><thead><tr><th>Name</th><th>Class</th><th>Team</th><th class="pp-c-g">Competitions</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="pp-tb">${ppRows()}</tbody></table></div><div class="pp-foot" id="pp-cnt">${ppCount()}</div></div>`;
 }
 function partsSection(){
   const g=PSUB==="grp";
-  const head=`<div class="pp-head"><div><h2>${g?"Group Participants":"Participants"}</h2><div class="mu ash-sub">${g?"Group entries for group competitions":"Manage registrations and chest numbers"}</div></div><div class="pp-act">${g?`<button type="button" class="btn s" onclick="PSUB='ind';render()">← Participants</button>`:`<button type="button" class="btn s" onclick="ppImport()">${ico("upload",16)} Import</button><button type="button" class="btn s" onclick="PSUB='grp';render()">Groups</button><button type="button" class="btn" onclick="ppOpen()">${ico("plus",16)} New Participant</button>`}</div></div>`;
+  const head=`<div class="pp-head"><div><h2>${g?"Group Participants":"Participants"}</h2><div class="mu ash-sub">${g?"Group entries for group competitions":"Manage registrations"}</div></div><div class="pp-act">${g?`<button type="button" class="btn s" onclick="PSUB='ind';render()">← Participants</button>`:`<button type="button" class="btn s" onclick="ppImport()">${ico("upload",16)} Import</button><button type="button" class="btn s" onclick="PSUB='grp';render()">Groups</button><button type="button" class="btn" onclick="ppOpen()">${ico("plus",16)} New Participant</button>`}</div></div>`;
   return `<section class="ash-page" data-p="part"${ASEC==="part"?"":" hidden"}>${head}${g?groupCard():importCard()+ppTable()}</section>`;
 }
 
 /* ---------- drawer ---------- */
 function ppOpen(i){
   const p=i==null?null:S.parts[i];
-  PM=p?{i,ed:true,cat:p.cat||"",h:p.h||"",name:p.n,k:p.k||"",g:p.g||"",cn:p.cn||"",comps:[...(p.comps||[])],img:p.img||"",old:p.img||"",man:true,mem:null}
-      :{i:null,ed:false,cat:"",h:"",name:"",k:"",g:"",cn:ppNext(),comps:[],img:"",old:"",man:false,mem:null};
+  PM=p?{i,ed:true,h:p.h||"",name:p.n,...ppParse(p),comps:[...(p.comps||[])],img:p.img||"",old:p.img||"",man:true,mem:null}
+      :{i:null,ed:false,h:"",name:"",y:"",c:"",comps:[],img:"",old:"",man:false,mem:null};
   ppMenuX();ppDrawer();
 }
-function ppReset(){Object.assign(PM,{i:null,mem:null,name:"",k:"",g:"",comps:[],img:"",old:""})}
+function ppReset(){Object.assign(PM,{i:null,mem:null,name:"",y:"",c:"",comps:[],img:"",old:""})}
 function ppTeam(v){PM.h=v;if(PM.mem!=null)ppReset();ppDrawer()}
+function ppYear(v){PM.y=v;if(!(YC[v]||[]).includes(PM.c))PM.c="";ppDrawer()}
 function ppMan(on){if(on&&PM.mem!=null)ppReset();PM.man=on;ppDrawer()}
 function ppUnpick(){ppReset();ppDrawer()}
 function ppComp(id,on){PM.comps=PM.comps.filter(x=>x!==id);if(on)PM.comps.push(id)}
@@ -420,13 +421,13 @@ function ppMem(q){
   const l=$("#pp-cbl");if(!l||!PM)return;
   if(!PM.h){l.innerHTML='<div class="pp-cbe">Select a team first.</div>';l.hidden=false;return}
   q=(q||"").trim().toLowerCase();
-  const L=S.parts.map((p,i)=>({p,i})).filter(({p})=>p.h===PM.h&&!p.cn&&(!q||p.n.toLowerCase().includes(q)||String(p.k||"").toLowerCase().includes(q))).slice(0,30);
-  l.innerHTML=L.length?L.map(({p,i})=>`<button type="button" onmousedown="event.preventDefault();ppPick(${i})"><b>${esc(p.n)}</b>${p.k?`<small>${esc(p.k)}</small>`:""}</button>`).join(""):'<div class="pp-cbe">No members without a chest number in this team. Tick “Participant not listed” to add someone new.</div>';
+  const L=S.parts.map((p,i)=>({p,i})).filter(({p})=>p.h===PM.h&&!ppParse(p).y&&(!q||p.n.toLowerCase().includes(q)||String(p.k||"").toLowerCase().includes(q))).slice(0,30);
+  l.innerHTML=L.length?L.map(({p,i})=>`<button type="button" onmousedown="event.preventDefault();ppPick(${i})"><b>${esc(p.n)}</b>${p.k?`<small>${esc(p.k)}</small>`:""}</button>`).join(""):'<div class="pp-cbe">No members in this team without a year and class. Tick “Participant not listed” to add someone new.</div>';
   l.hidden=false;
 }
 function ppPick(i){
   const p=S.parts[i];if(!p||!PM)return;
-  Object.assign(PM,{i,mem:i,name:p.n,k:p.k||"",g:p.g||"",cat:PM.cat||p.cat||"",comps:[...(p.comps||[])],img:p.img||"",old:p.img||""});
+  Object.assign(PM,{i,mem:i,name:p.n,...ppParse(p),comps:[...(p.comps||[])],img:p.img||"",old:p.img||""});
   ppDrawer();
 }
 async function ppPhoto(f){
@@ -448,22 +449,20 @@ function ppDrawer(){
   const opt=(list,v,ph)=>`<option value="">${ph}</option>`+list.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join("");
   const showName=m.ed||m.man||m.mem!=null;
   const member=m.ed||m.man?"":`<label class="pp-l" for="pp-mq">Member</label>`+(m.mem!=null
-    ?`<div class="pp-chip"><span><b>${esc(m.name)}</b>${m.k?` <span class="mu">${esc(m.k)}</span>`:""}</span><button type="button" class="pp-x sm" aria-label="Clear member" onclick="ppUnpick()">${ico("x",14)}</button></div>`
-    :`<div class="pp-cb"><input id="pp-mq" type="text" autocomplete="off" placeholder="Search and select a member" oninput="ppMem(this.value)" onfocus="ppMem(this.value)"><div class="pp-cbl" id="pp-cbl" hidden></div></div><div class="mu pp-hint">Members already imported from Excel that have no chest number yet.</div>`);
+    ?`<div class="pp-chip"><span><b>${esc(m.name)}</b></span><button type="button" class="pp-x sm" aria-label="Clear member" onclick="ppUnpick()">${ico("x",14)}</button></div>`
+    :`<div class="pp-cb"><input id="pp-mq" type="text" autocomplete="off" placeholder="Search and select a member" oninput="ppMem(this.value)" onfocus="ppMem(this.value)"><div class="pp-cbl" id="pp-cbl" hidden></div></div><div class="mu pp-hint">Members imported from Excel that don’t have a year and class yet.</div>`);
   const manual=m.ed?"":`<label class="pp-chk"><input type="checkbox"${m.man?" checked":""} onchange="ppMan(this.checked)"> Participant not listed? Enter manually</label>`;
-  const nm=showName?`<label class="pp-l" for="pp-n">Name</label><input id="pp-n" value="${esc(m.name)}" maxlength="80" placeholder="Full name" oninput="PM.name=this.value"><label class="pp-l" for="pp-k">Class</label><input id="pp-k" value="${esc(m.k)}" maxlength="30" placeholder="e.g. BCA 2" oninput="PM.k=this.value">`:"";
+  const nm=showName?`<label class="pp-l" for="pp-n">Name</label><input id="pp-n" value="${esc(m.name)}" maxlength="80" placeholder="Full name" oninput="PM.name=this.value">`:"";
+  const cl=YC[m.y]||[];
+  const cls=`<label class="pp-l" for="pp-y">Year</label><select id="pp-y" onchange="ppYear(this.value)">${opt(YEARS,m.y,"Select Year")}</select><label class="pp-l" for="pp-c">Class</label><select id="pp-c"${m.y?"":" disabled"} onchange="PM.c=this.value">${opt(cl,m.c,m.y?"Select Class":"Select a year first")}</select>`;
   const ic=indComps();
   const comps=`<div class="pp-l">Competitions</div>`+(ic.length?`<div class="pp-cs">${ic.map(c=>`<label><input type="checkbox"${m.comps.includes(c.id)?" checked":""} onchange="ppComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Individual competitions yet. Create one on the Competitions page.</div>`);
   const photo=`<div class="pp-l">Participant Photo</div><div class="pp-drop" id="pp-drop" tabindex="0" role="button" aria-label="Choose participant photo" onclick="$('#pp-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('#pp-file').click()}" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');ppPhoto(event.dataTransfer.files[0])">${m.img
     ?`<img src="${esc(m.img)}" alt="Photo preview"><span>Click or drop to replace</span><button type="button" class="btn s" onclick="event.stopPropagation();PM.img='';ppDrawer()">Remove photo</button>`
     :`${ico("upload",32)}<span>Drop file here, or click to select</span><small>Max size: 5MB</small>`}</div><input type="file" id="pp-file" accept="image/*" hidden onchange="ppPhoto(this.files[0]);this.value=''"><div class="mu pp-hint">Upload a photo (max 5MB)</div>`;
-  const title=m.ed?"Edit Participant":"New Participant";
-  el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${title}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
-<div class="pp-bd"><label class="pp-l" for="pp-cat">Category</label><select id="pp-cat" onchange="PM.cat=this.value">${opt(ppCats(),m.cat,"Select Category")}</select>
-<label class="pp-l" for="pp-team">Team</label><select id="pp-team" onchange="ppTeam(this.value)">${opt(S.houses.map(h=>h.n),m.h,"Select Team")}</select>
-${member}${manual}${nm}
-<div class="pp-2"><div><label class="pp-l" for="pp-g">Gender</label><select id="pp-g" onchange="PM.g=this.value">${opt(GENDERS,m.g,"Select Gender")}</select></div><div><label class="pp-l" for="pp-cn">Chest No.</label><input id="pp-cn" type="number" min="1" step="1" value="${esc(m.cn)}" oninput="PM.cn=this.value"></div></div>
-${comps}${photo}</div>
+  el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${m.ed?"Edit Participant":"New Participant"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
+<div class="pp-bd"><label class="pp-l" for="pp-team">Team</label><select id="pp-team" onchange="ppTeam(this.value)">${opt(S.houses.map(h=>h.n),m.h,"Select Team")}</select>
+${member}${manual}${nm}${cls}${comps}${photo}</div>
 <div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="ppSave()">${m.ed?"Save changes":"Add participant"}</button></div></aside>`;
   const nb=el.querySelector(".pp-bd");if(nb)nb.scrollTop=top;
   noSpell(el);
@@ -472,21 +471,19 @@ ${comps}${photo}</div>
 function ppSave(){
   const m=PM;if(!m)return;
   const showName=m.ed||m.man||m.mem!=null,name=showName?(m.name||"").trim():"";
-  if(!m.cat)return toast("Select a category");
   if(!m.h)return toast("Select a team");
   if(!name)return toast(showName?"Enter the participant’s name":"Select a member, or tick “Participant not listed”");
-  const cn=parseInt(m.cn,10);
-  if(!cn||cn<1)return toast("Enter a valid chest number");
-  if(S.parts.some((p,i)=>i!==m.i&&ppCn(p)===cn))return toast("Chest number "+cn+" is already used");
+  if(!m.y)return toast("Select a year");
+  if(!m.c)return toast("Select a class");
   if(S.parts.some((p,i)=>i!==m.i&&p.n.toLowerCase()===name.toLowerCase()))return toast("A participant named “"+name+"” already exists");
   const was=m.i!=null;let p;
   if(was){p=S.parts[m.i];const o=p.n;if(o!==name)S.comps.forEach(c=>(c.res||[]).forEach(r=>{if(r.name===o)r.name=name}))}
   else{p={};S.parts.push(p)}
   if(m.old&&m.old!==m.img){const pth=imgPath(m.old);if(pth)PD.push(pth)}
-  Object.assign(p,{n:name,k:(m.k||"").trim(),h:m.h,cat:m.cat,g:m.g,cn,comps:[...m.comps],u:Date.now()});
+  Object.assign(p,{n:name,y:m.y,c:m.c,k:m.y+" "+m.c,h:m.h,comps:[...m.comps],u:Date.now()});
   if(m.img)p.img=m.img;else delete p.img;
   ppClose();save();render();
-  toast((m.ed||was?"Participant updated":"Participant added")+" — press Update site to publish");
+  toast((was?"Participant updated":"Participant added")+" — press Update site to publish");
 }
 function ppDel(i){
   const p=S.parts[i];if(!p)return;
