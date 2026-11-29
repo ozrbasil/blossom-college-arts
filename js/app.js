@@ -377,6 +377,8 @@ function ppParse(p){
   return{y:"",c:""};
 }
 const ppComps=p=>(p.comps||[]).map(id=>(S.comps.find(c=>c.id===id)||{}).name).filter(Boolean).join(", ");
+/* combined one-line view: "Basil, 2nd Year Bcom - Essay Writing, Poem Making" */
+const ppSummary=p=>`${p.n}, ${p.k||""}`+(ppComps(p)?` - ${ppComps(p)}`:"");
 function ppList(){
   const q=PQ.trim().toLowerCase();
   return S.parts.map((p,i)=>({p,i}))
@@ -419,7 +421,7 @@ function ppClass(c){PM.c=c;if(c){const ys=ppYearsFor(c);if(!ys.includes(PM.y))PM
 function ppYear(v){PM.y=v;if(!(YC[v]||[]).includes(PM.c))PM.c="";ppDrawer()}
 function ppMan(on){if(on&&PM.mem!=null)ppReset();PM.man=on;ppDrawer()}
 function ppUnpick(){ppReset();ppDrawer()}
-function ppComp(id,on){PM.comps=PM.comps.filter(x=>x!==id);if(on)PM.comps.push(id)}
+function ppComp(id,on){PM.comps=PM.comps.filter(x=>x!==id);if(on)PM.comps.push(id);ppDrawer()}
 function ppMem(q){
   const l=$("#pp-cbl");if(!l||!PM)return;
   if(!PM.h){l.innerHTML='<div class="pp-cbe">Select a team first.</div>';l.hidden=false;return}
@@ -459,13 +461,16 @@ function ppDrawer(){
   const cl=m.y?YC[m.y]:ppAllC(),yl=m.c?ppYearsFor(m.c):YEARS;
   const cls=`<label class="pp-l" for="pp-y">Year</label><select id="pp-y" onchange="ppYear(this.value)">${opt(yl,m.y,"Select Year")}</select><label class="pp-l" for="pp-c">Class</label><select id="pp-c" onchange="ppClass(this.value)">${opt(cl,m.c,"Select Class")}</select>`;
   const ic=indComps();
-  const comps=`<div class="pp-l">Competitions</div>`+(ic.length?`<div class="pp-cs">${ic.map(c=>`<label><input type="checkbox"${m.comps.includes(c.id)?" checked":""} onchange="ppComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Individual competitions yet. Create one on the Competitions page.</div>`);
+  const comps=`<div class="pp-l">Competitions <span class="mu" style="font-weight:400;text-transform:none">(optional)</span></div>`+(ic.length?`<div class="pp-cs">${ic.map(c=>`<label><input type="checkbox"${m.comps.includes(c.id)?" checked":""} onchange="ppComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Individual competitions yet. You can still save this participant now and add competitions later.</div>`);
+  const nmT=(m.name||"").trim();
+  const ex=!m.ed&&showName&&nmT&&m.y&&m.c?S.parts.find(p=>p.n.toLowerCase()===nmT.toLowerCase()&&p.h===m.h&&(ppParse(p).y===m.y&&ppParse(p).c===m.c)):null;
+  const prev=ex?`<div class="pp-l">Will be saved as one participant</div><div class="mu pp-hint" style="color:var(--tx)"><b>${esc(ppSummary({n:ex.n,k:ex.k,comps:[...new Set([...(ex.comps||[]),...m.comps])]}))}</b></div>`:"";
   const photo=`<div class="pp-l">Participant Photo</div><div class="pp-drop" id="pp-drop" tabindex="0" role="button" aria-label="Choose participant photo" onclick="$('#pp-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('#pp-file').click()}" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');ppPhoto(event.dataTransfer.files[0])">${m.img
     ?`<img src="${esc(m.img)}" alt="Photo preview"><span>Click or drop to replace</span><button type="button" class="btn s" onclick="event.stopPropagation();PM.img='';ppDrawer()">Remove photo</button>`
     :`${ico("upload",32)}<span>Drop file here, or click to select</span><small>Max size: 5MB</small>`}</div><input type="file" id="pp-file" accept="image/*" hidden onchange="ppPhoto(this.files[0]);this.value=''"><div class="mu pp-hint">Upload a photo (max 5MB)</div>`;
   el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${m.ed?"Edit Participant":"New Participant"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
 <div class="pp-bd"><label class="pp-l" for="pp-team">Team</label><select id="pp-team" onchange="ppTeam(this.value)">${opt(S.houses.map(h=>h.n),m.h,"Select Team")}</select>
-${member}${manual}${nm}${cls}${comps}${photo}</div>
+${member}${manual}${nm}${cls}${comps}${prev}${photo}</div>
 <div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="ppSave()">${m.ed?"Save changes":"Add participant"}</button></div></aside>`;
   const nb=el.querySelector(".pp-bd");if(nb)nb.scrollTop=top;
   noSpell(el);
@@ -478,7 +483,19 @@ function ppSave(){
   if(!name)return toast(showName?"Enter the participant’s name":"Select a member, or tick “Participant not listed”");
   if(!m.y)return toast("Select a year");
   if(!m.c)return toast("Select a class");
-  if(S.parts.some((p,i)=>i!==m.i&&p.n.toLowerCase()===name.toLowerCase()))return toast("A participant named “"+name+"” already exists");
+  const ex=S.parts.findIndex((p,i)=>i!==m.i&&p.n.toLowerCase()===name.toLowerCase());
+  if(ex>=0){
+    if(m.i!=null)return toast("A participant named “"+name+"” already exists");
+    const p=S.parts[ex],pp=ppParse(p);
+    if(p.h!==m.h||pp.y!==m.y||pp.c!==m.c)return toast("“"+name+"” is already registered in a different class or team");
+    const add=m.comps.filter(id=>!(p.comps||[]).includes(id));
+    if(!add.length)return toast(name+" is already in the selected competition(s)");
+    p.comps=[...(p.comps||[]),...add];p.u=Date.now();
+    if(m.img&&!p.img)p.img=m.img;
+    ppClose();save();render();
+    toast("Competitions added: "+ppSummary(p)+" — press Update site to publish");
+    return;
+  }
   const was=m.i!=null;let p;
   if(was){p=S.parts[m.i];const o=p.n;if(o!==name)S.comps.forEach(c=>(c.res||[]).forEach(r=>{if(r.name===o)r.name=name}))}
   else{p={};S.parts.push(p)}
@@ -681,7 +698,7 @@ function gBulkFile(f){
 }
 // ===== end Participants split =====
 function togPC(id,on){const p=S.parts[PEDIT];if(!p)return;p.comps=p.comps||[];id=+id;if(on){if(!p.comps.includes(id))p.comps.push(id)}else p.comps=p.comps.filter(x=>x!==id);save();render()}
-function peModal(){const p=S.parts[PEDIT];return `<div onclick="if(event.target===this){PEDIT=null;render()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:999"><div class="card" style="max-width:460px;width:100%;max-height:85vh;overflow:auto"><b>Edit competitions</b> <span class="mu">— ${esc(p.n)}</span><div class="mu" style="font-size:13px;margin:6px 0 12px">Tick the competitions this participant takes part in.</div>${indComps().length?indComps().map(c=>`<label style="display:block;margin:8px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin-right:8px" ${p.comps.includes(c.id)?"checked":""} onchange="togPC(${c.id},this.checked)"> ${esc(c.name)}</label>`).join(""):`<div class="mu" style="font-size:13px">No Individual competitions yet. Create one with type "Individual" on the Competitions page.</div>`}<div style="margin-top:14px;text-align:right"><button class="btn" onclick="PEDIT=null;render()">Done</button></div></div></div>`}
+function peModal(){const p=S.parts[PEDIT];return `<div onclick="if(event.target===this){PEDIT=null;render()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:999"><div class="card" style="max-width:460px;width:100%;max-height:85vh;overflow:auto"><b>Edit competitions</b> <span class="mu">— ${esc(p.n)}</span><div class="mu" style="font-size:13px;margin:6px 0 12px">Tick the competitions this participant takes part in.</div>${indComps().length?indComps().map(c=>`<label style="display:block;margin:8px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin-right:8px" ${p.comps.includes(c.id)?"checked":""} onchange="togPC(${c.id},this.checked)"> ${esc(c.name)}</label>`).join(""):`<div class="mu" style="font-size:13px">No Individual competitions yet. Competitions are optional, so you can skip this.</div>`}<div style="margin-top:14px;text-align:right"><button class="btn" onclick="PEDIT=null;render()">Done</button></div></div></div>`}
 function bulkOld(){let k=0,bad=0;$("#bk").value.split("\n").forEach(l=>{const a=l.split(",").map(x=>x.trim());if(!a[0])return;const h=S.houses.find(x=>x.n.toLowerCase()===(a[1]||"").toLowerCase());if(!h){bad++;return}const cs=(a[2]||"").split("|").map(x=>S.comps.find(c=>c.name.toLowerCase()===x.trim().toLowerCase())).filter(Boolean).map(c=>c.id);S.parts.push({n:a[0],h:h.n,comps:cs});k++});save();render();if(bad)alert(bad+" line(s) skipped: unknown team")}
 function shrinkB(f,w,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,w/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error("encode")),"image/jpeg",q)};im.onerror=()=>rej(new Error("image"));im.src=r.result};r.readAsDataURL(f)})}
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
