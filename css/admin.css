@@ -187,3 +187,22 @@ img.pp-av{display:block;background:#1a1a1a;border-color:#333}
 .pp-chs{display:flex;flex-wrap:wrap;gap:6px}
 .pp-chp{display:inline-block;border:1px solid #333;background:#141414;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600;white-space:nowrap}
 .pp-addc{margin-top:10px;flex-wrap:nowrap;align-items:center}.pp-addc input{min-width:0}.pp-addc .btn{flex:none;min-width:0;display:inline-flex;align-items:center;gap:6px}
+
+/* =====================================================================
+   REGISTRATION PAGE – Individual / Group toggle and participant rows
+   ===================================================================== */
+.rg-tabs{display:inline-flex;gap:4px;background:#0c0c0c;border:1px solid #333;border-radius:12px;padding:4px;margin:0 0 14px}
+.rg-tabs button{background:none;border:0;color:var(--mu);padding:8px 18px;border-radius:9px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rg-tabs button:hover{color:var(--tx)}
+.rg-tabs button.on{background:var(--am);color:#000}
+.rg-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.rg-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 40px;gap:10px;align-items:center}
+.rg-name,.rg-team{min-width:0}
+.rg-info{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;min-height:40px}
+.rg-rm{padding:6px 0;min-width:0}
+.rg-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+@media (max-width:560px){
+  .rg-row{grid-template-columns:minmax(0,1fr) 40px}
+  .rg-info,.rg-team{grid-column:1}
+  .rg-rm{grid-row:1;grid-column:2}
+}
