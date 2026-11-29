@@ -400,8 +400,8 @@ function ppTable(){
 }
 function partsSection(){
   const g=PSUB==="grp";
-  const head=`<div class="pp-head"><div><h2>${g?"Group Participants":"Participants"}</h2><div class="mu ash-sub">${g?"Group entries for group competitions":"Manage registrations"}</div></div><div class="pp-act">${g?`<button type="button" class="btn s" onclick="PSUB='ind';render()">← Participants</button>`:`<button type="button" class="btn s" onclick="ppImport()">${ico("upload",16)} Import</button><button type="button" class="btn s" onclick="PSUB='grp';render()">Groups</button><button type="button" class="btn" onclick="ppOpen()">${ico("plus",16)} New Participant</button>`}</div></div>`;
-  return `<section class="ash-page" data-p="part"${ASEC==="part"?"":" hidden"}>${head}${g?groupCard():importCard()+ppTable()}</section>`;
+  const head=`<div class="pp-head"><div><h2>${g?"Group Participants":"Participants"}</h2><div class="mu ash-sub">${g?"Manage groups and their competitions":"Manage registrations"}</div></div><div class="pp-act">${g?`<button type="button" class="btn s" onclick="PSUB='ind';render()">← Participants</button><button type="button" class="btn s" onclick="gImportModal()">${ico("upload",16)} Import</button><button type="button" class="btn" onclick="gOpen()">${ico("plus",16)} New Group</button>`:`<button type="button" class="btn s" onclick="ppImport()">${ico("upload",16)} Import</button><button type="button" class="btn s" onclick="PSUB='grp';render()">Groups</button><button type="button" class="btn" onclick="ppOpen()">${ico("plus",16)} New Participant</button>`}</div></div>`;
+  return `<section class="ash-page" data-p="part"${ASEC==="part"?"":" hidden"}>${head}${g?gTable():importCard()+ppTable()}</section>`;
 }
 
 /* ---------- drawer ---------- */
@@ -495,6 +495,92 @@ function ppDel(i){
 }
 function ppClose(){PM=null;const e=$("#pdr");if(e)e.remove();document.body.style.overflow="";ppMenuX()}
 
+/* ---------- Groups (table + "New Group" drawer) ---------- */
+let GQ="",GFT="",GFC="",GLIM=50,GM=null;
+const gKey=(n,h)=>String(n||"").trim().toLowerCase()+"|"+(h||"");
+function gAll(){
+  const m=new Map();
+  (S.gparts||[]).forEach(x=>{const k=gKey(x.n,x.h);let g=m.get(k);if(!g){g={k,n:x.n,h:x.h,cs:[]};m.set(k,g)}if(x.c!=null&&!g.cs.includes(x.c))g.cs.push(x.c)});
+  return [...m.values()];
+}
+const gCn=id=>(S.comps.find(c=>c.id===id)||{}).name||"";
+function gList(){
+  const q=GQ.trim().toLowerCase();
+  return gAll().map((g,i)=>({g,i})).filter(({g})=>(!GFT||g.h===GFT)&&(!GFC||g.cs.includes(+GFC))&&(!q||[g.n,g.h,...g.cs.map(gCn)].some(v=>String(v||"").toLowerCase().includes(q))));
+}
+function gRows(){
+  if(!(S.gparts||[]).length)return `<tr><td colspan="4" class="pp-empty">No groups yet. Press <b>New Group</b> to add one.</td></tr>`;
+  const L=gList();
+  if(!L.length)return `<tr><td colspan="4" class="pp-empty">No groups match your search or filters.</td></tr>`;
+  return L.slice(0,GLIM).map(({g,i})=>`<tr><td><div class="pp-nm"><span class="pp-av" aria-hidden="true">${esc(ppInit(g.n))}</span><b>${esc(g.n)}</b></div></td><td>${esc(g.h||"—")}</td><td><div class="pp-chs">${g.cs.length?g.cs.map(c=>`<span class="pp-chp">${esc(gCn(c))}</span>`).join(""):"—"}</div></td><td class="pp-c-m"><button type="button" class="pp-dots" aria-label="Actions for ${esc(g.n)}" aria-haspopup="menu" onclick="ppMenu(event,${i},'g')">${ico("dots",18)}</button></td></tr>`).join("")
+    +(L.length>GLIM?`<tr><td colspan="4" class="pp-more"><button type="button" class="btn s" onclick="GLIM+=50;gRefresh()">Show more (${L.length-GLIM} left)</button></td></tr>`:"");
+}
+function gCount(){const n=gList().length,t=gAll().length;return `Showing ${Math.min(n,GLIM)} of ${n} group${n===1?"":"s"}${n!==t?" (filtered from "+t+")":""}`}
+function gRefresh(){const b=$("#g-tb");if(b)b.innerHTML=gRows();const c=$("#g-cnt");if(c)c.textContent=gCount()}
+function gTable(){
+  const so=(list,v,all)=>`<option value="">${all}</option>`+list.map(([val,t])=>`<option value="${esc(val)}"${String(val)===String(v)?" selected":""}>${esc(t)}</option>`).join("");
+  return `<div class="pp-bar"><div class="pp-sbox">${ico("search",16)}<input type="search" value="${esc(GQ)}" placeholder="Search groups…" aria-label="Search groups" oninput="GQ=this.value;GLIM=50;gRefresh()"></div>
+<div class="pp-fl"><select aria-label="Filter by competition" onchange="GFC=this.value;GLIM=50;gRefresh()">${so(grpComps().map(c=>[c.id,c.name]),GFC,"All Competitions")}</select><select aria-label="Filter by team" onchange="GFT=this.value;GLIM=50;gRefresh()">${so(S.houses.map(h=>[h.n,h.n]),GFT,"All Teams")}</select></div></div>
+<div class="pp-tw"><div class="tbl"><table class="pp-t"><thead><tr><th>Name</th><th>Team</th><th>Competitions</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="g-tb">${gRows()}</tbody></table></div><div class="pp-foot" id="g-cnt">${gCount()}</div></div>`;
+}
+function gOpen(i){
+  const g=i==null?null:gAll()[i];
+  GM=g?{key:g.k,n:g.n,h:g.h,cs:[...g.cs]}:{key:null,n:"",h:"",cs:[]};
+  ppMenuX();gDrawer();
+}
+function gComp(id,on){GM.cs=GM.cs.filter(x=>x!==id);if(on)GM.cs.push(id)}
+function gDrawer(){
+  const m=GM;if(!m)return;
+  let el=$("#pdr"),first=false;
+  if(!el||el.dataset.k!=="g"){
+    if(el)el.remove();
+    el=document.createElement("div");el.id="pdr";el.dataset.k="g";el.className="pp-ov";
+    el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+    document.body.appendChild(el);document.body.style.overflow="hidden";first=true;
+  }
+  const gc=grpComps(),ed=m.key!=null;
+  const comps=`<div class="pp-l">Competitions</div>`+(gc.length?`<div class="pp-cs">${gc.map(c=>`<label><input type="checkbox"${m.cs.includes(c.id)?" checked":""} onchange="gComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Group competitions yet. Create one with type “Group” on the Competitions page.</div>`);
+  el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${ed?"Edit Group":"New Group"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
+<div class="pp-bd"><label class="pp-l" for="g-n">Name</label><input id="g-n" value="${esc(m.n)}" maxlength="80" placeholder="Group name" oninput="GM.n=this.value"><label class="pp-l" for="g-t">Team</label><select id="g-t" onchange="GM.h=this.value"><option value="">Select Team</option>${S.houses.map(h=>`<option value="${esc(h.n)}"${h.n===m.h?" selected":""}>${esc(h.n)}</option>`).join("")}</select>${comps}</div>
+<div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="gSave()">${ed?"Save changes":"Add group"}</button></div></aside>`;
+  noSpell(el);
+  if(first){const f=el.querySelector("input");if(f)f.focus()}
+}
+function gSave(){
+  const m=GM;if(!m)return;
+  const n=(m.n||"").trim();
+  if(!n)return toast("Type the group name");
+  if(!m.h)return toast("Select a team");
+  if(!m.cs.length)return toast(grpComps().length?"Tick at least one competition":"Create a Group competition first");
+  const nk=gKey(n,m.h);
+  if(nk!==m.key&&gAll().some(g=>g.k===nk))return toast("That group already exists in this team");
+  S.gparts=S.gparts||[];
+  const ed=m.key!=null;
+  if(ed){
+    const old=gAll().find(g=>g.k===m.key);
+    if(old&&(old.n!==n||old.h!==m.h))S.comps.forEach(c=>{if(c.type==="Group")(c.res||[]).forEach(r=>{if(r.name===old.n&&r.h===old.h){r.name=n;r.h=m.h}})});
+    S.gparts=S.gparts.filter(x=>gKey(x.n,x.h)!==m.key);
+  }
+  m.cs.forEach(c=>S.gparts.push({n,c,h:m.h}));
+  ppClose();save();render();
+  toast((ed?"Group updated":"Group added")+" — press Update site to publish");
+}
+function gDel(i){
+  const g=gAll()[i];if(!g)return;
+  S.gparts=(S.gparts||[]).filter(x=>gKey(x.n,x.h)!==g.k);
+  save();render();toast("Group removed — press Update site to publish");
+}
+function gImportModal(){
+  ppClose();
+  const el=document.createElement("div");el.id="pdr";el.dataset.k="i";el.className="pp-ov pp-mid";
+  el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+  el.innerHTML=`<div class="card pp-imp" role="dialog" aria-modal="true" aria-labelledby="pp-ittl"><div class="pp-ih"><h3 id="pp-ittl">Import groups from Excel</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></div>
+<div class="mu" style="font-size:13px;margin:8px 0 10px">Columns: Competition | Name | Team. Paste rows from Excel, or upload an .xlsx / .csv file. The competition must already exist as a Group competition. Missing teams are created automatically.</div>
+<textarea id="gbk" rows="5" placeholder="Group Song\tFathima Finsha and team\tTeam Zahora"></textarea><br><br>
+<div class="row" style="align-items:center"><button type="button" class="btn" onclick="gBulk()">Import pasted rows</button><input type="file" accept=".xlsx,.xls,.csv" onchange="gBulkFile(this.files[0]);this.value=''"></div></div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";noSpell(el);
+}
+
 /* ---------- import from Excel (modal) ---------- */
 function ppImport(){
   ppClose();
@@ -511,13 +597,13 @@ function ppImport(){
 
 /* ---------- row menu ---------- */
 function ppMenuX(){const m=$("#pp-menu");if(m)m.remove()}
-function ppMenu(e,i){
+function ppMenu(e,i,pre){pre=pre||"pp";
   e.stopPropagation();
   const old=$("#pp-menu"),same=old&&old.dataset.i==i;ppMenuX();if(same)return;
   const r=e.currentTarget.getBoundingClientRect(),m=document.createElement("div");
   m.id="pp-menu";m.className="pp-menu";m.dataset.i=i;m.setAttribute("role","menu");
   m.addEventListener("click",ev=>ev.stopPropagation());
-  m.innerHTML=`<button type="button" role="menuitem" onclick="ppOpen(${i})">${ico("edit",15)}<span>Edit</span></button><button type="button" role="menuitem" class="dg" onclick="cf(this,()=>ppDel(${i}))">${ico("trash",15)}<span>Delete</span></button>`;
+  m.innerHTML=`<button type="button" role="menuitem" onclick="${pre}Open(${i})">${ico("edit",15)}<span>Edit</span></button><button type="button" role="menuitem" class="dg" onclick="cf(this,()=>${pre}Del(${i}))">${ico("trash",15)}<span>Delete</span></button>`;
   document.body.appendChild(m);
   const h=m.offsetHeight;
   m.style.right=Math.max(8,innerWidth-r.right)+"px";
@@ -575,7 +661,7 @@ function gImport(rows){
     if(S.gparts.some(x=>x.c===c.id&&x.n.toLowerCase()===nm.toLowerCase()))return;
     S.gparts.push({n:nm,c:c.id,h});add++;
   });
-  save();render();
+  ppClose();save();render();
   toast(add+" added, "+bad+" skipped (no matching Group competition), "+newT+" new teams");
 }
 function gBulk(){gImport(($("#gbk").value||"").split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/\t|,/)))}
