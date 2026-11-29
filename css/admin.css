@@ -113,7 +113,8 @@ body.ash [hidden]{display:none!important}
 .pp-fl select{width:auto;min-width:150px}
 
 .pp-tw{background:#0c0c0c;border:1px solid #333;border-radius:14px;overflow:hidden}
-.pp-t{min-width:700px}
+.pp-t{min-width:640px}
+.pp-cmp{color:var(--mu);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-t th{padding:14px 16px;font-size:13px;font-weight:700;color:var(--tx);white-space:nowrap}
 .pp-t td{padding:11px 16px;font-size:14px;vertical-align:middle}
 .pp-t tbody tr:last-child td{border-bottom:0}
