@@ -280,6 +280,32 @@ function admDash(){
 }
 function teamsCard(){const s=S;s.houses=s.houses||[];return `<div class="card"><b>Teams</b> <span class="mu">(manually edit the current total points for each team)</span><div class="tbl"><table><tr><th>TEAM</th><th>CURRENT POINTS</th><th></th></tr>${s.houses.map((h,i)=>`<tr><td><input value="${esc(h.n)}" data-a="hn" data-i="${i}"></td><td><input type="number" min="0" step="1" style="width:110px" value="${standings().find(x=>x.n===h.n)?.p||0}" data-orig="${standings().find(x=>x.n===h.n)?.p||0}" data-a="hc" data-i="${i}" aria-label="Current points for ${esc(h.n)}"></td><td><button class="btn d" onclick="S.houses.splice(${i},1);save();render()">×</button></td></tr>`).join("")}</table></div><div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="confirmPoints()">✓ Confirm Team Points</button><span class="mu" style="font-size:12px">Confirm the edited totals before publishing.</span></div><br><br>
 <div class="row"><input id="hn" placeholder="New team name"><button class="btn" onclick="if($('#hn').value){S.houses.push({n:$('#hn').value,b:0});save();render()}">Add team</button></div></div>`}
+/* ===== Bulk add competitions (Excel / CSV or paste): Competition | Type ===== */
+function compBulkCard(){return `<div class="card" style="margin-top:12px"><b>Bulk add competitions</b> <span class="mu">(Excel / CSV or paste)</span><div class="mu" style="font-size:13px;margin:6px 0 10px">Columns: Competition | Type. Type must be Individual or Group. Paste rows from Excel, or upload an .xlsx / .csv file. Competitions whose name already exists are skipped.</div><textarea id="cbk" rows="4" placeholder="Qiraath	Individual"></textarea><br><br><div class="row" style="align-items:center"><button class="btn" onclick="cBulk()">Import pasted rows</button><input type="file" accept=".xlsx,.xls,.csv" onchange="cBulkFile(this.files[0]);this.value=''"></div></div>`}
+function cImport(rows){
+  rows=rows.map(a=>a.map(x=>String(x==null?"":x).trim())).filter(a=>a.some(Boolean));
+  if(rows.length&&/^comp/i.test(rows[0][0]||""))rows.shift();
+  let add=0,bad=0,dup=0,id=Date.now();
+  rows.forEach(a=>{
+    const name=a[0]||"",t=(a[1]||"").toLowerCase();
+    if(!name)return;
+    const type=t==="individual"?"Individual":t==="group"?"Group":"";
+    if(!type){bad++;return}
+    if(S.comps.some(c=>c.name.toLowerCase()===name.toLowerCase())){dup++;return}
+    S.comps.push({id:id++,type,name,res:[]});add++;
+  });
+  if(!add&&!dup&&!bad)return toast("No competitions found");
+  save();render();
+  toast(add+" competitions added"+(dup?", "+dup+" already exist":"")+(bad?", "+bad+" skipped (Type must be Individual or Group)":"")+" — press Update site to publish");
+}
+function cBulk(){cImport(($("#cbk").value||"").split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/\t|,/)))}
+function cBulkFile(f){
+  if(!f)return;
+  if(!window.XLSX)return toast("Spreadsheet reader not loaded (needs internet)");
+  const r=new FileReader();
+  r.onload=()=>{try{const wb=XLSX.read(r.result,{type:"array"});cImport(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false}))}catch(e){toast("Could not read that file")}};
+  r.readAsArrayBuffer(f);
+}
 function addCompCard(){return `<div class="card"><b>Add competition</b><br><br><div class="row"><select id="ct"><option>Individual</option><option>Group</option></select><input id="cn" placeholder="Competition name"><button class="btn" onclick="addC()">Add</button></div></div>`}
 
 // ===== Competitions list (admin): Individual & Group sections, Edit + Delete =====
@@ -396,7 +422,7 @@ function adminPanel(){const s=S;
 <div class="ash-body">
 ${admPg("dash","Dashboard","Real-time operations dashboard – manage teams, competitions, results and the site",admDash())}
 ${admPg("teams","Teams & Points","Edit each team's total points, add or remove teams",teamsCard())}
-${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compManageCard())}
+${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compBulkCard()+compManageCard())}
 ${partsSection()}
 ${regSection()}
 ${admPg("res","Results","Publish results and edit competition results",`<div class="ash-dash"><div>${pubCard()+compListCard()}</div><div>${resCard()}</div></div>`)}
